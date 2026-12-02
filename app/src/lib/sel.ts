@@ -1,4 +1,4 @@
-// Generated from contracts/out/DealEscrow.json by scripts/gen-selectors.mjs. Do not edit by hand.
+// Generated from contracts/out/DealEscrow.json and HandleRegistry.json by scripts/gen-selectors.mjs. Do not edit by hand.
 export const FN = {
   "setupFee": "0x243b5710",
   "platformBps": "0xf76835e6",
@@ -36,19 +36,34 @@ export const EV = {
   "Unpaused": "0x5db9ee0a495bf2e6ff9c91a7834c1ba4fdd244a5e8aa4e537bd38aeae4b073aa"
 } as const
 export const ERR = {
-  "AlreadyApplied": "0x00a81806",
   "BadHandle": "0xc9491d4a",
   "BadSignature": "0x5cd5d233",
-  "BadStatus": "0x5c975bda",
   "BadTerms": "0x8dc59921",
+  "NotLinked": "0x5b2a47ae",
+  "SlotTaken": "0xc0a105b1",
+  "StringTooLong": "0x305a27a9",
+  "TooEarly": "0x085de625",
+  "TooLate": "0xecdd1c29",
+  "AlreadyApplied": "0x00a81806",
+  "BadStatus": "0x5c975bda",
   "EnforcedPause": "0xd93c0665",
   "FeeTooLow": "0xf04f3db2",
   "LowGas": "0x4a48966d",
   "NotFunder": "0xa598aebe",
   "NotKol": "0xa622e324",
-  "ReentrancyGuardReentrantCall": "0x3ee5aeb5",
-  "SlotTaken": "0xc0a105b1",
-  "StringTooLong": "0x305a27a9",
-  "TooEarly": "0x085de625",
-  "TooLate": "0xecdd1c29"
+  "ReentrancyGuardReentrantCall": "0x3ee5aeb5"
+} as const
+export const HANDLE_FN = {
+  "linked": "0x5d758383",
+  "handleChallenge": "0x55ec2270",
+  "ownerOfHandle": "0x1da94fb4",
+  "hashHandle": "0xf74922cc",
+  "linkHandle": "0x67c3ea80",
+  "unlinkHandle": "0x2ab85ca4"
+} as const
+export const HANDLE_EV = {
+  "EIP712DomainChanged": "0x0a6387c9ea3628b88a633bb4f3b151770f70085117a15f9bf3787cda53f13d31",
+  "HandleLinked": "0x2f855ef511e45b81cb736d9e25b6214a63db981900346650f6c6bde74240f7f2",
+  "OwnershipTransferred": "0x8be0079c531659141344cd1fd0a4f28419497f9722a3daafe3b4186f6b6457e0",
+  "VerifierChanged": "0x00accbf0787bf565863b49aef6d6d8ff2f631f1da95c76e016aed7a21a11a7b7"
 } as const

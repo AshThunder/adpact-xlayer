@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import "forge-std/Test.sol";
 import {DealEscrow} from "../src/DealEscrow.sol";
+import {HandleRegistry} from "../src/HandleRegistry.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
@@ -46,6 +47,7 @@ contract DealEscrowTest is Test {
     uint256 constant RELEASE_FEE = 1.3e15;
 
     DealEscrow escrow;
+    HandleRegistry handles;
     uint256 verifierPk = 0xA11CE;
     address funder = makeAddr("funder");
     address kol = makeAddr("kol");
@@ -60,7 +62,8 @@ contract DealEscrowTest is Test {
         IERC20(bem).approve(FACTORY, type(uint256).max);
         (address t, address c) = f.createCPU("AdPact", "ADPT", "AdPact deal circuits", 210000, 0);
         circuitsAddr = c;
-        escrow = new DealEscrow(t, c, OPENER, REGISTRY, f.cpuCount() - 1, vm.addr(verifierPk), treasury, 250, 0.01 ether, RELEASE_FEE);
+        handles = new HandleRegistry(vm.addr(verifierPk));
+        escrow = new DealEscrow(t, c, OPENER, REGISTRY, f.cpuCount() - 1, vm.addr(verifierPk), treasury, 250, 0.01 ether, RELEASE_FEE, address(handles));
         escrow.setToken(USDC, true);
         deal(bem, address(escrow), 1e10);
         escrow.stockNand(bem, 50);
@@ -113,6 +116,18 @@ contract DealEscrowTest is Test {
     function _tsig(uint256 id, uint64 postId, uint8 index, uint64 at) internal view returns (bytes memory) {
         (uint8 vv, bytes32 r, bytes32 s) = vm.sign(verifierPk, escrow.hashTranche(id, postId, index, at));
         return abi.encodePacked(r, s, vv);
+    }
+
+    function _hsig(address wallet, string memory handle, uint64 postId, uint64 at) internal view returns (bytes memory) {
+        (uint8 vv, bytes32 r, bytes32 s) = vm.sign(verifierPk, handles.hashHandle(wallet, handle, postId, at));
+        return abi.encodePacked(r, s, vv);
+    }
+
+    function _link(address who, string memory handle) internal {
+        uint64 at = uint64(block.timestamp);
+        bytes memory sig = _hsig(who, handle, 1, at);
+        vm.prank(who);
+        handles.linkHandle(handle, 1, at, sig);
     }
 
     function _liveAs(address who, uint256 id, uint64 postId) internal {
@@ -353,6 +368,7 @@ contract DealEscrowTest is Test {
     function test_claimSlot_bindsWalletAndHandle_noMoneyMoves() public {
         (uint256 id,) = _openCampaign(2);
         address c = escrow.getDeal(id).container;
+        _link(kol, "devbrief");
         vm.prank(kol);
         escrow.claimSlot(id, "devbrief");
         DealEscrow.Deal memory d = escrow.getDeal(id);
@@ -367,14 +383,18 @@ contract DealEscrowTest is Test {
 
     function test_claimSlot_onePerWallet_onePerHandle() public {
         (uint256 a,) = _openCampaign(3);
+        _link(kol, "devbrief");
         vm.prank(kol);
         escrow.claimSlot(a, "devbrief");
+        _link(kol, "otherhandle");
         vm.prank(kol);
         vm.expectRevert(DealEscrow.SlotTaken.selector);
         escrow.claimSlot(a + 1, "otherhandle"); // same wallet
+        _link(kol2, "devbrief");
         vm.prank(kol2);
         vm.expectRevert(DealEscrow.SlotTaken.selector);
         escrow.claimSlot(a + 1, "devbrief"); // same handle
+        _link(kol2, "kol2");
         vm.prank(kol2);
         vm.expectRevert(DealEscrow.SlotTaken.selector);
         escrow.claimSlot(a, "kol2"); // slot already claimed and not lapsed
@@ -393,6 +413,7 @@ contract DealEscrowTest is Test {
         t.postBy = uint64(block.timestamp + 10 days);
         t.at[0] = uint64(block.timestamp + 11 days);
         uint256 a = _createT(t, 0);
+        _link(kol, "devbrief");
         vm.prank(kol);
         escrow.claimSlot(a, "devbrief");
         vm.expectRevert(DealEscrow.TooEarly.selector);
@@ -405,6 +426,7 @@ contract DealEscrowTest is Test {
         vm.expectRevert(DealEscrow.TooLate.selector);
         escrow.submitPost(a, 3, at, s);
         // Another creator takes it over directly; the old binding is released.
+        _link(kol2, "kol2");
         vm.prank(kol2);
         escrow.claimSlot(a, "kol2");
         assertEq(escrow.getDeal(a).terms.kol, kol2);
@@ -413,6 +435,7 @@ contract DealEscrowTest is Test {
 
     function test_reopenLapsed_byAnyone() public {
         (uint256 a, uint256 cid) = _openCampaign(1);
+        _link(kol, "devbrief");
         vm.prank(kol);
         escrow.claimSlot(a, "devbrief");
         vm.warp(block.timestamp + escrow.SLOT_TTL() + 1);
@@ -426,6 +449,7 @@ contract DealEscrowTest is Test {
 
     function test_projectRevokes_beforePostOnly() public {
         (uint256 a,) = _openCampaign(2);
+        _link(kol, "devbrief");
         vm.prank(kol);
         escrow.claimSlot(a, "devbrief");
         vm.prank(kol2);
@@ -455,6 +479,7 @@ contract DealEscrowTest is Test {
         uint256 a = _createT(_terms(USDC, 50e6, kol, "devbrief", 1), 0);
         uint256 cid = escrow.getDeal(a).campaignId;
         uint256 b = _createT(_terms(USDC, 50e6, address(0), "", 1), cid);
+        _link(kol, "another");
         vm.prank(kol);
         vm.expectRevert(DealEscrow.SlotTaken.selector);
         escrow.claimSlot(b, "another");
@@ -565,6 +590,7 @@ contract DealEscrowTest is Test {
 
     function test_apply_thenApprove_bindsSlot_andPays() public {
         (uint256 id, uint256 cid) = _openCampaign(2);
+        _link(kol, "devbrief");
         vm.prank(kol);
         escrow.applyToCampaign(cid, "devbrief", "I post about X Layer weekly");
         assertEq(uint8(_appStatus(cid, kol)), uint8(DealEscrow.AppStatus.Pending));
@@ -594,6 +620,10 @@ contract DealEscrowTest is Test {
         vm.expectRevert(DealEscrow.BadHandle.selector);
         escrow.applyToCampaign(cid, "Bad Handle", "");
         vm.prank(kol);
+        vm.expectRevert(DealEscrow.NotLinked.selector);
+        escrow.applyToCampaign(cid, "devbrief", "");
+        _link(kol, "devbrief");
+        vm.prank(kol);
         vm.expectRevert(DealEscrow.BadTerms.selector);
         escrow.applyToCampaign(cid, "devbrief", string(new bytes(281)));
         vm.prank(kol);
@@ -602,18 +632,23 @@ contract DealEscrowTest is Test {
         vm.expectRevert(DealEscrow.AlreadyApplied.selector);
         escrow.applyToCampaign(cid, "devbrief", "again");
         // A wallet already holding a slot cannot apply; nor can a handle already bound.
+        _link(kol2, "kol2");
         vm.prank(kol2);
         escrow.claimSlot(id, "kol2");
+        _link(kol2, "kol2b");
         vm.prank(kol2);
         vm.expectRevert(DealEscrow.SlotTaken.selector);
         escrow.applyToCampaign(cid, "kol2b", "");
-        vm.prank(makeAddr("third"));
+        address third = makeAddr("third");
+        _link(third, "kol2");
+        vm.prank(third);
         vm.expectRevert(DealEscrow.SlotTaken.selector);
         escrow.applyToCampaign(cid, "kol2", "");
     }
 
     function test_approve_onlyFunder_onlyPending_onlyFreeSlot() public {
         (uint256 id, uint256 cid) = _openCampaign(2);
+        _link(kol, "devbrief");
         vm.prank(kol);
         escrow.applyToCampaign(cid, "devbrief", "");
         vm.prank(kol);
@@ -622,6 +657,7 @@ contract DealEscrowTest is Test {
         vm.prank(funder);
         vm.expectRevert(DealEscrow.BadStatus.selector);
         escrow.approveApplication(id, kol2); // kol2 never applied
+        _link(kol2, "kol2");
         vm.prank(kol2);
         escrow.claimSlot(id, "kol2");
         vm.prank(funder);
@@ -640,8 +676,10 @@ contract DealEscrowTest is Test {
         t.at[0] = uint64(block.timestamp + 11 days);
         uint256 a = _createT(t, 0);
         uint256 cid = escrow.getDeal(a).campaignId;
+        _link(kol2, "kol2");
         vm.prank(kol2);
         escrow.claimSlot(a, "kol2");
+        _link(kol, "devbrief");
         vm.prank(kol);
         escrow.applyToCampaign(cid, "devbrief", "");
         vm.warp(block.timestamp + escrow.SLOT_TTL() + 1);
@@ -651,7 +689,7 @@ contract DealEscrowTest is Test {
         assertEq(escrow.walletSlot(cid, kol2), 0, "lapsed claimant released");
         // Past the posting deadline nobody can be approved.
         vm.prank(kol2);
-        escrow.applyToCampaign(cid, "kol2", "");
+        escrow.applyToCampaign(cid, "kol2", ""); // still linked to kol2
         vm.warp(t.postBy + 1);
         vm.prank(funder);
         escrow.revokeClaim(a);
@@ -662,6 +700,7 @@ contract DealEscrowTest is Test {
 
     function test_decline_onlyFunder_blocksReapply() public {
         (, uint256 cid) = _openCampaign(1);
+        _link(kol, "devbrief");
         vm.prank(kol);
         escrow.applyToCampaign(cid, "devbrief", "");
         vm.prank(kol2);
@@ -680,6 +719,7 @@ contract DealEscrowTest is Test {
 
     function test_reapply_afterApprovedSlotRevoked() public {
         (uint256 id, uint256 cid) = _openCampaign(1);
+        _link(kol, "devbrief");
         vm.prank(kol);
         escrow.applyToCampaign(cid, "devbrief", "");
         vm.prank(funder);
@@ -689,6 +729,83 @@ contract DealEscrowTest is Test {
         vm.prank(kol);
         escrow.applyToCampaign(cid, "devbrief", "second try");
         assertEq(uint8(_appStatus(cid, kol)), uint8(DealEscrow.AppStatus.Pending));
+    }
+
+    function test_linkHandle_bindsAndGatesApplyAndClaim() public {
+        (uint256 id, uint256 cid) = _openCampaign(2);
+        // Unlinked claim is rejected.
+        vm.prank(kol);
+        vm.expectRevert(DealEscrow.NotLinked.selector);
+        escrow.claimSlot(id, "devbrief");
+        // Freshness and signer checks.
+        uint64 at = uint64(block.timestamp);
+        bytes memory late = _hsig(kol, "devbrief", 1, at - 2 days);
+        vm.prank(kol);
+        vm.expectRevert(HandleRegistry.TooLate.selector);
+        handles.linkHandle("devbrief", 1, at - 2 days, late);
+        bytes memory other = _hsig(kol2, "devbrief", 1, at);
+        vm.prank(kol);
+        vm.expectRevert(HandleRegistry.BadSignature.selector);
+        handles.linkHandle("devbrief", 1, at, other); // signed for a different wallet
+        bytes memory zeroPost = _hsig(kol, "devbrief", 0, at);
+        vm.prank(kol);
+        vm.expectRevert(HandleRegistry.BadTerms.selector);
+        handles.linkHandle("devbrief", 0, at, zeroPost);
+        _link(kol, "devbrief");
+        assertTrue(handles.linked(kol, "devbrief"));
+        assertTrue(handles.linked(kol, "devbrief"));
+        // Another wallet cannot take the same handle.
+        bytes memory taken = _hsig(kol2, "devbrief", 1, at);
+        vm.prank(kol2);
+        vm.expectRevert(HandleRegistry.SlotTaken.selector);
+        handles.linkHandle("devbrief", 1, at, taken);
+        // Handle on the call must match the linked one.
+        vm.prank(kol);
+        vm.expectRevert(DealEscrow.NotLinked.selector);
+        escrow.applyToCampaign(cid, "otherhandle", "");
+        vm.prank(kol);
+        escrow.applyToCampaign(cid, "devbrief", "linked");
+        // Relink to a new handle; the old one is freed and can be taken by someone else.
+        _link(kol, "newbrief");
+        assertTrue(handles.linked(kol, "newbrief"));
+        assertFalse(handles.linked(kol, "devbrief"));
+        assertTrue(handles.linked(kol, "newbrief"));
+        _link(kol2, "devbrief");
+        assertTrue(handles.linked(kol2, "devbrief"));
+        // Unlink frees the handle for someone else.
+        vm.prank(kol2);
+        handles.unlinkHandle();
+        assertFalse(handles.linked(kol2, "devbrief"));
+        _link(kol, "devbrief");
+        assertTrue(handles.linked(kol, "devbrief"));
+    }
+
+    function test_handleChallenge_isAdpactHex8_andBoundToWallet() public view {
+        string memory a = handles.handleChallenge(kol, "devbrief");
+        string memory b = handles.handleChallenge(kol2, "devbrief");
+        string memory c = handles.handleChallenge(kol, "otherhandle");
+        bytes memory ba = bytes(a);
+        assertEq(ba.length, 15);
+        assertEq(string(bytes.concat(ba[0], ba[1], ba[2], ba[3], ba[4], ba[5], ba[6])), "ADPACT-");
+        for (uint256 i = 7; i < 15; i++) {
+            bytes1 ch = ba[i];
+            bool okHex = (ch >= 0x30 && ch <= 0x39) || (ch >= 0x41 && ch <= 0x46);
+            assertTrue(okHex);
+        }
+        assertTrue(keccak256(bytes(a)) != keccak256(bytes(b)));
+        assertTrue(keccak256(bytes(a)) != keccak256(bytes(c)));
+    }
+
+    function test_approve_rejectsIfRelinkedAfterApply() public {
+        (uint256 id, uint256 cid) = _openCampaign(1);
+        _link(kol, "devbrief");
+        vm.prank(kol);
+        escrow.applyToCampaign(cid, "devbrief", "");
+        vm.prank(kol);
+        handles.unlinkHandle();
+        vm.prank(funder);
+        vm.expectRevert(DealEscrow.NotLinked.selector);
+        escrow.approveApplication(id, kol);
     }
 }
 

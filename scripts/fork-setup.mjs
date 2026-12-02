@@ -13,11 +13,14 @@ const [transistors, circuits] = await factory.createCPU.staticCall('AdPact', 'AD
 const cpuTx = await (await factory.createCPU('AdPact', 'ADPT', 'One circuit per paid post. AdPact deal containers.', 210000, 0)).wait();
 const processorNumber = Number(await factory.cpuCount()) - 1;
 
-// 2. DealEscrow. 2.5% platform fee on payouts, 0.01 OKB setup margin, 0.0013 OKB container release fee.
-const art = artifact('DealEscrow');
+// 2. HandleRegistry (X handle attestations) then DealEscrow. 2.5% platform fee on payouts, 0.01 OKB setup margin, 0.0013 OKB container release fee.
 const verifier = verifierAddress();
+const hArt = artifact('HandleRegistry');
+const handles = await new ContractFactory(hArt.abi, hArt.bytecode.object, owner).deploy(verifier);
+await handles.waitForDeployment();
+const art = artifact('DealEscrow');
 const esc = await new ContractFactory(art.abi, art.bytecode.object, owner).deploy(
-  transistors, circuits, X.opener, X.registry, processorNumber, verifier, treasury.address, 250, parseEther('0.01'), 1300000000000000n);
+  transistors, circuits, X.opener, X.registry, processorNumber, verifier, treasury.address, 250, parseEther('0.01'), 1300000000000000n, await handles.getAddress());
 await esc.waitForDeployment();
 for (const t of [X.usdc, X.usdt, X.usdt0]) await (await esc.setToken(t, true)).wait();
 
@@ -33,6 +36,7 @@ const d = {
   rpc: RPC, chainId: 196, escrow: await esc.getAddress(), processorNumber, transistors, circuits, bem: await bem.getAddress(),
   createCpuTx: cpuTx.hash, verifier, owner: owner.address, treasury: treasury.address, project: project.address, kol: kol.address,
   tokens: { USDC: X.usdc, USDT: X.usdt, USDT0: X.usdt0 }, registry: X.registry, opener: X.opener,
+  handles: await handles.getAddress(),
 };
 saveDeploy(d);
 console.log(JSON.stringify({ ...d, nandStock: (await esc.nandStock()).toString(), setupFee1: (await esc.setupFee(1)).toString(), setupFee3: (await esc.setupFee(3)).toString() }, null, 2));

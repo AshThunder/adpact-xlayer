@@ -117,3 +117,26 @@ export async function checkPost(postId, terms, fetchImpl = fetch) {
   if (unmet.every((u) => u.length > 0)) return { outcome: 'fail', reasons: [...new Set(unmet.flat())], sources: summary };
   return { outcome: 'inconclusive', reasons: ['sources disagree on the post content'], sources: summary };
 }
+
+
+/** Both sources must agree the post is by `handle` and contains the exact challenge code. */
+export async function checkChallenge(postId, handle, code, fetchImpl = fetch) {
+  const sources = await Promise.all([fromSyndication(postId, fetchImpl), fromFx(postId, fetchImpl)]);
+  const want = norm(handle).replace(/^@/, '');
+  const summary = sources.map((s) => {
+    if (!s.ok) return { source: s.source, ok: false, found: null, error: s.error, unmet: null };
+    if (!s.found) return { source: s.source, ok: true, found: false, unmet: null };
+    const unmet = [];
+    if (norm(s.post.author) !== want) unmet.push(`posted by @${s.post.author}, not @${handle}`);
+    const blob = `${s.post.text || ''} ${(s.post.hashtags || []).map((h) => '#' + h).join(' ')}`;
+    if (!blob.toUpperCase().includes(String(code).toUpperCase())) unmet.push(`missing challenge code ${code}`);
+    return { source: s.source, ok: true, found: true, truncated: s.post?.truncated || false, unmet };
+  });
+  if (sources.some((s) => !s.ok)) return { outcome: 'inconclusive', reasons: ['a source could not be reached'], sources: summary };
+  if (sources.every((s) => !s.found)) return { outcome: 'fail', reasons: ['post not found (deleted or private)'], sources: summary };
+  if (sources.some((s) => !s.found)) return { outcome: 'inconclusive', reasons: ['sources disagree on whether the post exists'], sources: summary };
+  const unmet = summary.map((s) => s.unmet);
+  if (unmet.every((u) => u.length === 0)) return { outcome: 'pass', reasons: [], sources: summary, post: sources[0].post };
+  if (unmet.every((u) => u.length > 0)) return { outcome: 'fail', reasons: [...new Set(unmet.flat())], sources: summary };
+  return { outcome: 'inconclusive', reasons: ['sources disagree on the post content'], sources: summary };
+}

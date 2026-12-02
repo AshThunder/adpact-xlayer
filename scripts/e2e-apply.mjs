@@ -3,7 +3,7 @@
 // accepts their real post -> the payout releases. A second applicant is declined and cannot reapply.
 // The share link (claimSlot) still works on slot 2. Uses anvil dev accounts only.
 import { Contract, parseUnits, formatUnits } from 'ethers';
-import { ABIS, provider, signer, loadDeploy, artifact } from './lib.mjs';
+import { ABIS, provider, signer, loadDeploy, artifact, linkXHandle } from './lib.mjs';
 import { attest } from '../verifier/src/attest.js';
 import { loadSigner } from '../verifier/src/chain.js';
 
@@ -11,6 +11,7 @@ const POST = process.env.POST || 'https://x.com/TapeOutCF/status/212084342005080
 const d = loadDeploy();
 const [project, creator, other, linker] = await Promise.all([2, 3, 4, 6].map(signer));
 const esc = new Contract(d.escrow, artifact('DealEscrow').abi, provider);
+const handles = new Contract(d.handles, artifact('HandleRegistry').abi, provider);
 const usdc = new Contract(d.tokens.USDC, ABIS.erc20, provider);
 const ctx = { provider, escrow: esc, signer: loadSigner() };
 const now = async () => (await provider.getBlock('latest')).timestamp;
@@ -39,7 +40,8 @@ for (let i = 0; i < 2; i++) {
 const [a, b] = ids;
 log(`campaign ${cid}: deals ${a}, ${b} funded with ${usd(terms.amount)} USDC each`);
 
-// 2. Creator applies. Nothing is bound and no money moves.
+// 2. Creator connects 𝕏, then applies. Nothing is bound and no money moves.
+await linkXHandle(creator, 'tapeoutcf', handles);
 let rc = await (await esc.connect(creator).applyToCampaign(cid, 'tapeoutcf', 'I cover X Layer builds every week.')).wait();
 const applied = rc.logs.map((l) => { try { return esc.interface.parseLog(l); } catch { return null; } }).find((p) => p?.name === 'Applied');
 log(`applyToCampaign tx ${rc.hash}; event Applied(@${applied.args.handle}, "${applied.args.pitch}"); status ${await app(cid, creator)}; slot ${a} kol ${(await esc.getDeal(a)).terms.kol}`);
@@ -52,6 +54,7 @@ const dl = await esc.getDeal(a);
 log(`approveApplication(${a}) tx ${rc.hash}; status ${await app(cid, creator)}; slot bound to ${dl.terms.kol} @${dl.terms.handle}`);
 
 // 4. Second applicant is declined and cannot reapply.
+await linkXHandle(other, 'someoneelse', handles);
 await (await esc.connect(other).applyToCampaign(cid, 'someoneelse', 'pick me')).wait();
 rc = await (await esc.connect(project).declineApplication(cid, other.address)).wait();
 log(`declineApplication tx ${rc.hash}; status ${await app(cid, other)}`);
@@ -59,6 +62,7 @@ log('declined reapplies ->', await errName(esc.connect(other).applyToCampaign.st
 log('approve declined ->', await errName(esc.connect(project).approveApplication.staticCall(b, other.address)));
 
 // 5. The share link still works for slot 2.
+await linkXHandle(linker, 'linkclaimer', handles);
 rc = await (await esc.connect(linker).claimSlot(b, 'linkclaimer')).wait();
 log(`claimSlot(${b}) via share link tx ${rc.hash}; bound to @${(await esc.getDeal(b)).terms.handle}`);
 

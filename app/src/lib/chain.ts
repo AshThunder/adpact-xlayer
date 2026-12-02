@@ -2,11 +2,11 @@ import deploy from '@/demo/deploy.json'
 import * as demo from './demo'
 import { DEAL_TYPES, TERMS_TYPES, decodeReturn, decodeTuple, encodeFun, formatUnits, parseUnits, formatEther, addrEq, type AbiType } from './abi'
 import { rpc, injected, connectInjected, type Wallet, type Log, type Receipt, RpcError } from './rpc'
-import { FN, EV, ERR } from './sel'
+import { FN, EV, ERR, HANDLE_FN, HANDLE_EV } from './sel'
 
 export { formatUnits, parseUnits, formatEther, addrEq, injected }
 export const isDemo = demo.isDemo
-export { skipTo, resetDemo, DEMO_PROJECT, DEMO_CREATOR, onDemoChange, demoWallet, demoNow } from './demo'
+export { skipTo, resetDemo, DEMO_PROJECT, DEMO_CREATOR, onDemoChange, demoWallet, demoNow, demoHandleOf, demoChallenge } from './demo'
 export type { Wallet }
 
 export const cfg = deploy
@@ -256,6 +256,59 @@ export const verifierPage = (dealId: number, kind: ProofKind, post?: string) => 
   return u.toString()
 }
 
+
+export async function readLinkedHandle(address?: string): Promise<string> {
+  if (!address) return ''
+  if (demo.isDemo()) return demo.demoHandleOf(address)
+  if (!cfg.handles) return ''
+  const topic1 = '0x' + address.slice(2).toLowerCase().padStart(64, '0')
+  const logs: Log[] = await rpc(rpcUrl, 'eth_getLogs', [{ address: cfg.handles, topics: [HANDLE_EV.HandleLinked, topic1], fromBlock: '0x' + Number(cfg.deployBlock).toString(16), toBlock: 'latest' }])
+  for (const l of logs.slice().reverse()) {
+    const [handle] = decodeTuple(['string', 'uint64'], l.data) as [string, bigint]
+    const raw = await call(cfg.handles, encodeFun(HANDLE_FN.linked, ['address', 'string'], [address, handle]))
+    if (decodeReturn('bool', raw)) return handle
+  }
+  return ''
+}
+
+export async function handleChallengeOf(wallet: string, handle: string): Promise<{ code: string; takenBy: string | null }> {
+  if (demo.isDemo()) {
+    const taken = demo.demoOwnerOfHandle(handle)
+    return { code: demo.demoChallenge(wallet, handle), takenBy: taken && taken !== wallet.toLowerCase() ? taken : null }
+  }
+  if (cfg.verifierUrl) {
+    try {
+      const u = new URL('/challenge', cfg.verifierUrl)
+      u.searchParams.set('wallet', wallet); u.searchParams.set('handle', handle)
+      const res = await fetch(u, { signal: AbortSignal.timeout(20000) })
+      const body = await res.json()
+      if (res.ok && body.code) return { code: body.code, takenBy: body.takenBy || null }
+    } catch { /* fall through to the on-chain view */ }
+  }
+  const code = decodeReturn('string', await call(cfg.handles, encodeFun(HANDLE_FN.handleChallenge, ['address', 'string'], [wallet, handle]))) as string
+  const owner = (decodeReturn('address', await call(cfg.handles, encodeFun(HANDLE_FN.ownerOfHandle, ['string'], [handle]))) as string).toLowerCase()
+  const takenBy = owner !== '0x0000000000000000000000000000000000000000' && owner !== wallet.toLowerCase() ? owner : null
+  return { code, takenBy }
+}
+
+export async function fetchHandleProof(wallet: string, handle: string, post: string): Promise<{ verdict: string; signature?: string; checkedAt: number; postId?: string; reasons?: string[]; code?: string }> {
+  if (demo.isDemo()) {
+    return { verdict: 'handle-ok', signature: '0x' + 'ab'.repeat(65), checkedAt: demo.demoNow(), postId: '1', code: demo.demoChallenge(wallet, handle) }
+  }
+  const u = new URL('/attest', cfg.verifierUrl)
+  u.searchParams.set('kind', 'handle'); u.searchParams.set('wallet', wallet); u.searchParams.set('handle', handle); u.searchParams.set('post', post)
+  const res = await fetch(u, { signal: AbortSignal.timeout(20000) })
+  const body = await res.json()
+  if (!res.ok) throw new Error(body.error || 'Verifier error')
+  return body
+}
+
+export const linkHandleTx = (w: Wallet, handle: string, postId: string | bigint, checkedAt: string | bigint, sig: string) =>
+  demo.isDemo() ? demo.demoLinkHandle(w, handle) : w.send({ to: cfg.handles, data: encodeFun(HANDLE_FN.linkHandle, ['string', 'uint64', 'uint64', 'bytes'], [handle, BigInt(postId), BigInt(checkedAt), sig]) })
+
+export const unlinkHandleTx = (w: Wallet) =>
+  demo.isDemo() ? demo.demoUnlinkHandle(w) : w.send({ to: cfg.handles, data: encodeFun(HANDLE_FN.unlinkHandle, [], []) })
+
 const errName: Record<string, string> = Object.fromEntries(Object.entries(ERR).map(([k, v]) => [v, k]))
 const FRIENDLY: Record<string, string> = {
   SlotTaken: 'That slot is taken, or this wallet or handle already holds a slot in this campaign.',
@@ -266,6 +319,7 @@ const FRIENDLY: Record<string, string> = {
   TooLate: 'Too late: the deadline for that has passed.',
   BadStatus: 'The deal is not in the right state for that.',
   AlreadyApplied: 'This wallet already applied to this campaign.',
+  NotLinked: 'Verify your 𝕏 handle first: post the challenge tweet, then apply or claim.',
 }
 export function revertReason(e: any): string {
   const data: string | undefined = e?.data ?? e?.info?.error?.data ?? e?.error?.data ?? e?.error?.error?.data

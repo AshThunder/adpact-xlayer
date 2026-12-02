@@ -2,7 +2,8 @@
 // or fetches it when the gateway allows. Output: JSON, or a small HTML page with the signature to copy.
 import http from 'node:http';
 import { connect, loadSigner, chainNow } from './chain.js';
-import { attest } from './attest.js';
+import { attest, attestHandle } from './attest.js';
+import { challengeCode, normalizeHandle, tweetIntent } from './challenge.js';
 import { allowedOrigin, parseExtraOrigins, clientIp, rateLimiter, setCors } from './http.js';
 
 import { pathToFileURL } from 'node:url';
@@ -15,9 +16,11 @@ function page(r) {
 <style>body{font:15px/1.5 system-ui,sans-serif;max-width:640px;margin:48px auto;padding:0 24px;color:#171717;background:#fafafa}
 code,textarea{font:13px/1.5 ui-monospace,monospace}textarea{width:100%;height:96px;padding:12px;border:1px solid #e5e5e5;border-radius:8px;background:#fff}
 .k{color:#737373}</style>
-<h1 style="font-weight:500;font-size:22px">Deal ${esc(r.dealId)}: ${ok ? 'proof ready' : 'no proof'}</h1>
+<h1 style="font-weight:500;font-size:22px">${r.kind === 'handle' ? ('@' + esc(r.handle) + ': ') : ('Deal ' + esc(r.dealId) + ': ')}${ok ? 'proof ready' : 'no proof'}</h1>
 <p class="k">Check: ${esc(r.kind)} · post ${esc(r.postId || '-')} · chain time ${esc(r.checkedAt)}</p>
-${ok ? `<p>Copy this proof back into AdPact.</p><textarea readonly>${esc(JSON.stringify({ dealId: r.dealId, postId: r.postId, verdict: r.verdict, index: r.index, checkedAt: r.checkedAt, signature: r.signature }))}</textarea>` : ''}
+${ok ? `<p>Copy this proof back into AdPact.</p><textarea readonly>${esc(JSON.stringify(r.kind === 'handle'
+  ? { kind: 'handle', wallet: r.wallet, handle: r.handle, postId: r.postId, verdict: r.verdict, checkedAt: r.checkedAt, signature: r.signature }
+  : { dealId: r.dealId, postId: r.postId, verdict: r.verdict, index: r.index, checkedAt: r.checkedAt, signature: r.signature }))}</textarea>` : ''}
 <p>${r.reasons?.length ? 'Notes: ' + r.reasons.map(esc).join('; ') : (ok ? 'All terms met on both sources.' : 'No signature was issued.')}</p>`;
 }
 
@@ -62,10 +65,25 @@ return http.createServer(async (req, res) => {
 
   try {
     if (url.pathname === '/health') return json(res, req, 200, await health(ctx));
+    if (url.pathname === '/challenge') {
+      const wallet = url.searchParams.get('wallet');
+      const handle = normalizeHandle(url.searchParams.get('handle'));
+      if (!wallet || !handle) throw new Error('wallet and handle are required');
+      if (!ctx.handles) throw new Error('Handle registry is not configured');
+      const registry = await ctx.handles.getAddress();
+      const net = await ctx.provider.getNetwork();
+      const code = challengeCode(wallet, handle, registry, net.chainId);
+      let owner = null;
+      try { owner = await ctx.handles.ownerOfHandle(handle); } catch {}
+      const taken = owner && !/^0x0{40}$/i.test(owner) ? owner : null;
+      return json(res, req, 200, { code, handle, wallet, tweet: tweetIntent(code), takenBy: taken && taken.toLowerCase() !== wallet.toLowerCase() ? taken : null });
+    }
     if (url.pathname !== '/attest') { res.statusCode = 404; return res.end('not found'); }
     const kind = url.searchParams.get('kind') || 'post';
-    if (!['post', 'tranche', 'check'].includes(kind)) throw new Error('kind must be post, tranche or check');
-    const r = await attest(ctx, { dealId: url.searchParams.get('deal'), post: url.searchParams.get('post'), kind, index: url.searchParams.get('index') }, fetchImpl);
+    if (!['post', 'tranche', 'check', 'handle'].includes(kind)) throw new Error('kind must be post, tranche, check or handle');
+    const r = kind === 'handle'
+      ? await attestHandle(ctx, { wallet: url.searchParams.get('wallet'), handle: url.searchParams.get('handle'), post: url.searchParams.get('post') }, fetchImpl)
+      : await attest(ctx, { dealId: url.searchParams.get('deal'), post: url.searchParams.get('post'), kind, index: url.searchParams.get('index') }, fetchImpl);
     if (url.searchParams.get('format') === 'html') { res.setHeader('content-type', 'text/html; charset=utf-8'); return req.method === 'HEAD' ? res.end() : res.end(page(r)); }
     json(res, req, 200, r);
   } catch (e) {

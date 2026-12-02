@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { addrEq, applyTx, approveApplicationTx, campaignTitle, claimLink, declineApplicationTx, fmtAmount, isDemo, listApplications, readCampaign, reopenLapsedTx, revertReason, revokeClaimTx, chainTime, SLOT_TTL, platformBps, type Application } from '@/lib/chain'
 import { useWallet } from '@/lib/wallet'
 import { Check, Field, Loading, StatusChip, slotState, useAction, useData, Schedule } from '@/components/bits'
+import { HandleBadge, XConnectButton, useXConnect } from '@/components/XConnect'
 import { fmtDate, fmtSpan } from '@/lib/time'
 
 export default function CampaignPage({ id, focusApply }: { id: number; focusApply?: boolean }) {
@@ -140,23 +141,26 @@ export default function CampaignPage({ id, focusApply }: { id: number; focusAppl
 
 function ApplyCard({ id, app, holding, closed, full, innerRef }: { id: number; app?: Application; holding?: number; closed: boolean; full: boolean; innerRef: React.RefObject<HTMLDivElement | null> }) {
   const w = useWallet()
+  const { handle: linked } = useXConnect()
   const act = useAction()
-  const [handle, setHandle] = useState('')
   const [pitch, setPitch] = useState('')
-  const h = handle.trim().replace(/^@/, '').toLowerCase()
-  const bad = h && !/^[a-z0-9_]{1,15}$/.test(h) ? 'X handles are 1 to 15 letters, numbers or _.' : undefined
+  const h = linked
   const body = holding ? <p className="sub">You hold deal {holding} in this campaign. <a href={`#/d/${holding}`}>Open it</a> to submit your post.</p>
     : app?.status === 'Pending' ? <p className="sub"><span className="chipx claimed">Pending</span> You applied as @{app.handle}. The project approves or declines; approval gives you 72 hours to post.</p>
     : app?.status === 'Declined' ? <p className="sub">The project declined @{app.handle} for this campaign.</p>
     : closed ? <p className="sub">The posting deadline has passed.</p>
     : (
-      <form onSubmit={(e) => { e.preventDefault(); if (!h || bad) return; void act.run('apply', async () => { if (!w.wallet) { await w.connect(); return } try { await applyTx(w.wallet, id, h, pitch.trim()) } catch (e) { throw new Error(revertReason(e)) } }) }} noValidate>
-        <p className="sub">Send the project your X handle and a short note. No money moves until a post is verified.{full ? ' All slots are taken right now; you can still apply in case one reopens.' : ''}</p>
+      <form onSubmit={(e) => { e.preventDefault(); if (!h) return; void act.run('apply', async () => { if (!w.wallet) { await w.connect(); return } try { await applyTx(w.wallet, id, h, pitch.trim()) } catch (e) { throw new Error(revertReason(e)) } }) }} noValidate>
+        <p className="sub">Send the project your verified X handle and a short note. No money moves until a post is verified.{full ? ' All slots are taken right now; you can still apply in case one reopens.' : ''}</p>
         <div className="fields" style={{ marginTop: 16 }}>
-          <Field label="Your X handle" id="ah" error={bad}><input id="ah" name="handle" className="inp mono" autoComplete="off" spellCheck={false} value={handle} maxLength={16} onChange={(e) => setHandle(e.target.value)} placeholder="@yourhandle…" /></Field>
-          <Field label="Why you (optional)" id="ap" hint={`${pitch.length}/280`}><textarea id="ap" name="pitch" className="inp" rows={3} maxLength={280} value={pitch} onChange={(e) => setPitch(e.target.value)} placeholder="Who follows you, what you post about…" /></Field>
+          <div>
+            <p style={{ fontWeight: 600, marginBottom: 8 }}>Your X handle</p>
+            {h ? <HandleBadge handle={h} /> : <p className="hint">Verify your 𝕏 account first. You apply as the connected handle.</p>}
+            <div style={{ marginTop: 8 }}><XConnectButton /></div>
+          </div>
+          <Field label="Why you (optional)" id="ap" hint={`${pitch.length}/280`}><textarea id="ap" name="pitch" className="inp" rows={3} maxLength={280} value={pitch} onChange={(e) => setPitch(e.target.value)} placeholder="Who follows you, what you post about…" disabled={!h} /></Field>
         </div>
-        <button type="submit" className="btn y full" style={{ marginTop: 16 }} disabled={!!act.busy || !h || !!bad}>{act.busy ? 'Applying…' : !w.wallet ? 'Connect wallet to apply' : 'Apply for a slot'}</button>
+        <button type="submit" className="btn y full" style={{ marginTop: 16 }} disabled={!!act.busy || !h}>{act.busy ? 'Applying…' : !w.wallet ? 'Connect wallet to apply' : !h ? 'Verify 𝕏 to apply' : 'Apply for a slot'}</button>
         {act.error && <p className="alert" role="alert" style={{ marginTop: 12 }}>{act.error}</p>}
       </form>
     )

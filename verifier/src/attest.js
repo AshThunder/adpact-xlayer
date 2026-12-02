@@ -1,5 +1,6 @@
-import { checkPost, parsePostId } from './x.js';
-import { Verdict, chainNow, readDeal, signAttestation, signTranche } from './chain.js';
+import { checkPost, checkChallenge, parsePostId } from './x.js';
+import { Verdict, chainNow, readDeal, signAttestation, signTranche, signHandle } from './chain.js';
+import { challengeCode, normalizeHandle } from './challenge.js';
 
 export const SLOT_TTL = 72 * 3600;
 
@@ -54,4 +55,23 @@ export async function attest({ escrow, provider, signer }, { dealId, post, kind,
     return { ...out, verdict: 'fail', signature };
   }
   return { ...out, verdict: 'none' };
+}
+
+
+/** Prove a wallet owns an X handle by reading a public challenge tweet from both sources. */
+export async function attestHandle({ handles, provider, signer }, { wallet, handle, post }, fetchImpl) {
+  if (!handles) throw new Error('Handle registry is not configured');
+  handle = normalizeHandle(handle);
+  if (!/^[a-z0-9_]{1,15}$/.test(handle)) throw new Error('X handles are 1 to 15 letters, numbers or _.');
+  if (!wallet) throw new Error('wallet is required');
+  const postId = parsePostId(post);
+  const now = await chainNow(provider);
+  const registry = await handles.getAddress();
+  const net = await provider.getNetwork();
+  const code = challengeCode(wallet, handle, registry, net.chainId);
+  const res = await checkChallenge(postId, handle, code, fetchImpl);
+  const out = { kind: 'handle', wallet, handle, postId, checkedAt: now, code, outcome: res.outcome, reasons: res.reasons, sources: res.sources };
+  if (res.outcome !== 'pass') return { ...out, verdict: 'none' };
+  const signature = await signHandle(signer, handles, { wallet, handle, postId, checkedAt: now });
+  return { ...out, verdict: 'handle-ok', signature };
 }

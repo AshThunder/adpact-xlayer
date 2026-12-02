@@ -232,9 +232,9 @@ async function stepCreateProcessor(state) {
     'function symbol() view returns (string)',
   ], provider);
   const c = new Contract(circuits, ABIS.circuits, provider);
-  const [mintPrice, protocolFee, tapeoutFee, name, symbol] = await Promise.all([
-    t.mintPrice(), t.protocolFee(), c.TAPEOUT_FEE(), t.name(), t.symbol(),
-  ]);
+  const [mintPrice, protocolFee, tapeoutFee] = await Promise.all([t.mintPrice(), t.protocolFee(), c.TAPEOUT_FEE()]);
+  let name = '', symbol = '';
+  try { name = await t.name(); symbol = await t.symbol(); } catch { name = CPU_NAME; symbol = CPU_SYMBOL; }
   state.fees = {
     mintPrice: mintPrice.toString(), protocolFee: protocolFee.toString(),
     tapeoutFee: tapeoutFee.toString(), openerFee: (await new Contract(X.opener, ABIS.opener, provider).FEE()).toString(),
@@ -247,11 +247,20 @@ async function stepCreateProcessor(state) {
 
 async function stepDeployEscrow(state) {
   const { transistors, circuits, processorNumber } = state.processor;
+  const hArt = artifact('HandleRegistry');
+  const hFactory = new ContractFactory(hArt.abi, hArt.bytecode.object, wallet);
+  const handles = await hFactory.deploy(verifier);
+  const hRc = await handles.deploymentTransaction().wait();
+  const handlesAddr = await handles.getAddress();
+  state.txs.push({ label: 'deploy-HandleRegistry', hash: hRc.hash, gasUsed: hRc.gasUsed.toString(), block: Number(hRc.blockNumber) });
+  state.handles = { address: handlesAddr, tx: hRc.hash, deployBlock: Number(hRc.blockNumber), gasUsed: hRc.gasUsed.toString() };
+  log(`  HandleRegistry ${handlesAddr}  gas ${hRc.gasUsed}  block ${hRc.blockNumber}  tx ${hRc.hash}`);
+
   const art = artifact('DealEscrow');
   const factory = new ContractFactory(art.abi, art.bytecode.object, wallet);
   const esc = await factory.deploy(
     transistors, circuits, X.opener, X.registry, processorNumber,
-    verifier, feeRecipient, PLATFORM_BPS, SETUP_MARGIN, RELEASE_FEE,
+    verifier, feeRecipient, PLATFORM_BPS, SETUP_MARGIN, RELEASE_FEE, handlesAddr,
   );
   const rc = await esc.deploymentTransaction().wait();
   const address = await esc.getAddress();
@@ -287,6 +296,7 @@ async function stepWriteConfig(state) {
     chainId: 196,
     rpc: LIVE_RPC,
     escrow: state.escrow.address,
+    handles: state.handles.address,
     processorNumber: state.processor.processorNumber,
     transistors: state.processor.transistors,
     circuits: state.processor.circuits,
@@ -418,17 +428,22 @@ async function stepVerify(state) {
   const args = [
     state.processor.transistors, state.processor.circuits, X.opener, X.registry,
     state.processor.processorNumber, verifier, feeRecipient, PLATFORM_BPS,
-    SETUP_MARGIN.toString(), RELEASE_FEE.toString(),
+    SETUP_MARGIN.toString(), RELEASE_FEE.toString(), state.handles.address,
   ];
   const ctor = artifact('DealEscrow').abi.find((x) => x.type === 'constructor');
   const encoded = new Interface([ctor]).encodeDeploy(args).slice(2);
+  const hCtor = artifact('HandleRegistry').abi.find((x) => x.type === 'constructor');
+  const hEncoded = new Interface([hCtor]).encodeDeploy([verifier]).slice(2);
+  const hAddr = state.handles.address;
   state.verify = {
     skipped: DRY,
     reason: DRY ? 'Dry-run address is not on live X Layer; explorers would reject it.' : 'not run',
     sourcify: `forge verify-contract ${addr} src/DealEscrow.sol:DealEscrow --chain 196 --verifier sourcify --watch --constructor-args ${encoded}`,
     oklink: `forge verify-contract ${addr} src/DealEscrow.sol:DealEscrow --chain 196 --verifier oklink --verifier-url https://www.oklink.com/api/v5/explorer/contract/verify-source-code-plugin/XLAYER --watch --constructor-args ${encoded}`,
+    handlesSourcify: `forge verify-contract ${hAddr} src/HandleRegistry.sol:HandleRegistry --chain 196 --verifier sourcify --watch --constructor-args ${hEncoded}`,
     explorer: `https://www.oklink.com/x-layer/address/${addr}`,
     constructorArgsHex: encoded,
+    handlesConstructorArgsHex: hEncoded,
   };
   saveState(state);
   log('  verification skipped on the fork (address is not on live chain 196).');

@@ -16,7 +16,7 @@ const KEY = 'adpact-demo-v2'
 
 type Row = { deal: Deal; events: DealEvent[]; files: Record<string, string>; held: bigint }
 export type DemoApp = { campaignId: number; kol: string; handle: string; pitch: string; status: 'Pending' | 'Approved' | 'Declined'; at: number; dealId: number }
-type State = { offset: number; nextId: number; nextCampaign: number; nextCircuit: number; rows: Row[]; names: Record<number, string>; apps: DemoApp[] }
+type State = { offset: number; nextId: number; nextCampaign: number; nextCircuit: number; rows: Row[]; names: Record<number, string>; apps: DemoApp[]; handles: Record<string, string> }
 
 const listeners = new Set<() => void>()
 const notify = () => { persist(); listeners.forEach((f) => f()) }
@@ -27,7 +27,7 @@ const revive = (_k: string, v: unknown) =>
   (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v as object).length === 1 && typeof (v as { __b?: unknown }).__b === 'string') ? BigInt((v as { __b: string }).__b) : v
 const replace = (_k: string, v: unknown) => (typeof v === 'bigint' ? { __b: v.toString() } : v)
 function load(): State {
-  try { const raw = sessionStorage.getItem(KEY); if (raw) { const st = JSON.parse(raw, revive) as State; st.apps ??= []; return st } } catch { /* fresh */ }
+  try { const raw = sessionStorage.getItem(KEY); if (raw) { const st = JSON.parse(raw, revive) as State; st.apps ??= []; st.handles ??= { [DEMO_CREATOR.toLowerCase()]: 'devbrief' }; return st } } catch { /* fresh */ }
   return seed()
 }
 function persist() { try { sessionStorage.setItem(KEY, JSON.stringify(state, replace)) } catch { /* private mode */ } }
@@ -52,7 +52,7 @@ function receiptJson(r: Row, payout: number, at: number) {
 
 function seed(): State {
   const now = Math.floor(Date.now() / 1000)
-  const s: State = { offset: 0, nextId: 1, nextCampaign: 1, nextCircuit: 4101, rows: [], names: {}, apps: [] }
+  const s: State = { offset: 0, nextId: 1, nextCampaign: 1, nextCircuit: 4101, rows: [], names: {}, apps: [], handles: { [DEMO_CREATOR.toLowerCase()]: 'devbrief' } }
   const add = (campaignId: number, t: Terms, createdAt: number) => {
     const id = s.nextId++
     const circuitId = BigInt(s.nextCircuit++)
@@ -160,6 +160,7 @@ export async function demoApply(w: Wallet, campaignId: number, handle: string, p
   if (!rows.length) fail(`There is no campaign ${campaignId} in this demo.`)
   if (same(w.address, rows[0].deal.funder)) fail('The project cannot apply to its own campaign. Switch to Creator in the demo bar.')
   if (!/^[a-z0-9_]{1,15}$/.test(handle)) fail('X handles are 1 to 15 lowercase letters, numbers or _.')
+  if (demoHandleOf(w.address) !== handle) fail('Verify your 𝕏 handle first. In the demo, open Verify 𝕏 and simulate the challenge tweet.')
   if (pitch.length > 280) fail('Keep the pitch under 280 characters.')
   const live = rows.filter((x) => x.deal.status !== 'Refunded')
   if (live.some((x) => same(x.deal.terms.kol, w.address))) fail('This wallet already holds a slot in this campaign.')
@@ -177,6 +178,7 @@ export async function demoApprove(w: Wallet, dealId: number, kol: string) {
   if (!same(w.address, d.funder)) fail('Only the project that funded this campaign can do that.')
   const a = state.apps.find((x) => x.campaignId === d.campaignId && same(x.kol, kol))
   if (!a || a.status !== 'Pending') fail('That application is not pending.')
+  if (demoHandleOf(kol) !== a!.handle) fail('That creator is no longer connected as @' + a!.handle + '.')
   if (!d.open || d.status !== 'Funded') fail('This slot is not open.')
   if (now > Number(d.terms.postBy)) fail('Too late: the posting deadline passed.')
   if (d.terms.kol !== ZERO) {
@@ -206,6 +208,7 @@ export async function demoClaimSlot(w: Wallet, dealId: number, handle: string) {
   if (now > Number(d.terms.postBy)) fail('Too late: the posting deadline passed.')
   if (w.address.toLowerCase() === d.funder.toLowerCase()) fail('The project cannot claim its own slot. Switch to Creator in the demo bar.')
   if (!/^[a-z0-9_]{1,15}$/.test(handle)) fail('X handles are 1 to 15 lowercase letters, numbers or _.')
+  if (demoHandleOf(w.address) !== handle) fail('Verify your 𝕏 handle first. In the demo, open Verify 𝕏 and simulate the challenge tweet.')
   if (d.terms.kol !== ZERO) {
     if (now <= Number(d.claimedAt) + 72 * 3600) fail('That slot is taken.')
     demoReopen(dealId, 2)
@@ -316,4 +319,39 @@ export function resetDemo() {
   try { sessionStorage.removeItem(KEY) } catch { /* ignore */ }
   state = seed()
   notify()
+}
+
+export function demoHandleOf(addr?: string) {
+  if (!addr) return ''
+  return state.handles?.[addr.toLowerCase()] || ''
+}
+export function demoOwnerOfHandle(handle: string) {
+  const h = handle.replace(/^@/, '').toLowerCase()
+  const hit = Object.entries(state.handles || {}).find(([, v]) => v === h)
+  return hit?.[0] || ''
+}
+export function demoChallenge(wallet: string, handle: string) {
+  const s = `${wallet.toLowerCase()}:${handle.replace(/^@/, '').toLowerCase()}:demo`
+  let n = 0
+  for (let i = 0; i < s.length; i++) n = (Math.imul(31, n) + s.charCodeAt(i)) >>> 0
+  return 'ADPACT-' + n.toString(16).toUpperCase().padStart(8, '0').slice(-8)
+}
+export async function demoLinkHandle(w: Wallet, handle: string) {
+  await new Promise((r) => setTimeout(r, 250))
+  const h = handle.replace(/^@/, '').toLowerCase()
+  if (!/^[a-z0-9_]{1,15}$/.test(h)) fail('X handles are 1 to 15 lowercase letters, numbers or _.')
+  const taken = demoOwnerOfHandle(h)
+  if (taken && !same(taken, w.address)) fail('This X account is already verified by another wallet.')
+  state.handles = { ...(state.handles || {}), [w.address.toLowerCase()]: h }
+  notify()
+  return rec()
+}
+export async function demoUnlinkHandle(w: Wallet) {
+  const h = demoHandleOf(w.address)
+  if (!h) fail('No X handle is connected to this wallet.')
+  const next = { ...(state.handles || {}) }
+  delete next[w.address.toLowerCase()]
+  state.handles = next
+  notify()
+  return rec()
 }

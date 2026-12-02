@@ -58,6 +58,7 @@ node scripts/sync-app.mjs            # ABI + public addresses into app/ and veri
 node scripts/gen-selectors.mjs       # function, event and error selectors -> app/src/lib/sel.ts
 node scripts/e2e.mjs                 # one campaign end to end with a real public post
 node scripts/e2e-apply.mjs           # apply -> approve -> verified post -> payout; decline; share link still works
+node scripts/e2e-connect.mjs         # connect X (challenge tweet) -> apply -> post-verify -> payout
 (cd verifier && npm test && npm start)
 node --test api/parse.test.mjs
 (cd app && npm test && VITE_DEMO=0 npm run build && npm run preview)

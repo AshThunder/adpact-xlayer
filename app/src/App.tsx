@@ -3,6 +3,7 @@ import { isDemo, resetDemo } from '@/lib/chain'
 import { short } from '@/lib/time'
 import { WalletProvider, useHashRoute, useWallet } from '@/lib/wallet'
 import { Check, Icon, Logo, Loading } from '@/components/bits'
+import { XConnectProvider, XConnectButton } from '@/components/XConnect'
 
 const Landing = lazy(() => import('@/pages/Landing'))
 const About = lazy(() => import('@/pages/About'))
@@ -55,6 +56,7 @@ function Header({ route }: { route: string }) {
         </nav>
         <div className="right">
           <span className="net" title={isDemo() ? 'Demo data, modelled on X Layer' : 'X Layer mainnet, chain 196'}><span className="dot" aria-hidden="true" />{isDemo() ? 'X Layer · demo' : 'X Layer'}</span>
+          <XConnectButton />
           {connectBtn}
           <button type="button" className="menu-btn" aria-expanded={open} aria-controls="mnav" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpenOn(open ? undefined : route)}>
             <Icon name={open ? 'close' : 'menu'} />
@@ -65,7 +67,7 @@ function Header({ route }: { route: string }) {
         {NAV.map(([h, label]) => <a key={h} href={h} aria-current={isActive(h, route) ? 'page' : undefined}>{label}</a>)}
         <div className="mact">
           {w.address
-            ? <span className="who" style={{ display: 'block' }}>{isDemo() ? (w.role === 'creator' ? 'Creator · ' : 'Project · ') : ''}{short(w.address)}</span>
+            ? <><XConnectButton className="btn o" /><span className="who" style={{ display: 'block' }}>{isDemo() ? (w.role === 'creator' ? 'Creator · ' : 'Project · ') : ''}{short(w.address)}</span></>
             : <button type="button" className="btn k" onClick={w.connect} disabled={w.busy}><Icon name="wallet" />{w.busy ? 'Connecting…' : 'Connect wallet'}</button>}
         </div>
       </nav>
@@ -108,6 +110,7 @@ export default function App() {
   }, [route])
   return (
     <WalletProvider>
+    <XConnectProvider>
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus() }}>Skip to content</a>
       {isDemo() && <DemoBanner />}
       <Header route={route} />
@@ -125,6 +128,7 @@ export default function App() {
           <p className="note">{isDemo() ? 'This is a demo with simulated data. No transaction is sent and no funds move.' : "Funds sit in each deal's own TapeOut container on X Layer. This page reads the chain directly."}</p>
         </div>
       </footer>
+    </XConnectProvider>
     </WalletProvider>
   )
 }

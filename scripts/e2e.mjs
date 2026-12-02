@@ -4,7 +4,7 @@
 // Slot 2: a squatter claims it, the verifier refuses their post (wrong author), the claim lapses after 72h
 // and is reopened, and the unclaimed slot is refunded after the deadline. Uses anvil dev accounts only.
 import { Contract, parseUnits, formatUnits } from 'ethers';
-import { ABIS, provider, signer, loadDeploy, artifact } from './lib.mjs';
+import { ABIS, provider, signer, loadDeploy, artifact, linkXHandle } from './lib.mjs';
 import { attest } from '../verifier/src/attest.js';
 import { loadSigner } from '../verifier/src/chain.js';
 
@@ -12,6 +12,7 @@ const POST = process.env.POST || 'https://x.com/TapeOutCF/status/212084342005080
 const d = loadDeploy();
 const [project, creator, squatter, stranger] = await Promise.all([2, 3, 5, 4].map(signer));
 const esc = new Contract(d.escrow, artifact('DealEscrow').abi, provider);
+const handles = new Contract(d.handles, artifact('HandleRegistry').abi, provider);
 const usdc = new Contract(d.tokens.USDC, ABIS.erc20, provider);
 const reg = new Contract(d.registry, ABIS.registry, provider);
 const ctx = { provider, escrow: esc, signer: loadSigner() };
@@ -43,10 +44,11 @@ for (let i = 0; i < 2; i++) {
 }
 const [a, b] = ids;
 
-// 2. Creator claims slot 1 with their handle. No money moves.
+// 2. Creator connects 𝕏, then claims slot 1. No money moves.
+await linkXHandle(creator, 'tapeoutcf', handles);
 let rc = await (await esc.connect(creator).claimSlot(a, 'tapeoutcf')).wait();
 log(`claimSlot(${a}, tapeoutcf) by ${creator.address} tx ${rc.hash}; container still ${usd(await usdc.balanceOf((await esc.getDeal(a)).container))} USDC`);
-try { await esc.connect(creator).claimSlot.staticCall(b, 'another'); log('UNEXPECTED: second slot allowed'); }
+try { await esc.connect(creator).claimSlot.staticCall(b, 'tapeoutcf'); log('UNEXPECTED: second slot allowed'); }
 catch (e) { log('same wallet, second slot ->', esc.interface.parseError(e.data)?.name); }
 
 // 3. Verifier accepts the real post (author must equal the claimed handle).
@@ -79,6 +81,7 @@ const t2 = { ...terms, postBy: t1 + 5 * DAY, at: [t1 + 6 * DAY], bps: [10000] };
 await (await usdc.connect(project).approve(d.escrow, t2.amount)).wait();
 const rc2 = await (await esc.connect(project).createDeal(t2, 0, { value: await esc.setupFee(1) })).wait();
 const c = Number(rc2.logs.map((l) => { try { return esc.interface.parseLog(l); } catch { return null; } }).find((x) => x?.name === 'DealCreated').args.dealId);
+await linkXHandle(squatter, 'someone_else', handles);
 await (await esc.connect(squatter).claimSlot(c, 'someone_else')).wait();
 const sq = await attest(ctx, { dealId: c, post: POST, kind: 'post' });
 log(`deal ${c}: squatter @someone_else submits @TapeOutCF's post ->`, sq.outcome, sq.verdict, sq.reasons.join('; '));

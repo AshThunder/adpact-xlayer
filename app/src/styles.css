@@ -515,3 +515,40 @@ textarea.inp{min-height:96px;padding:12px 14px;resize:vertical;line-height:24px}
 .composer:focus-within{outline:2px solid var(--orange);outline-offset:2px}
 .composer .inp:focus-visible{outline:none}
 .card .alert{border:0;border-radius:8px}
+
+/* ---------- X connect ---------- */
+.xoverlay{position:fixed;inset:0;z-index:40;background:rgba(17,17,17,.55);display:flex;align-items:center;justify-content:center;padding:24px}
+.xmodal{background:var(--surface);border:1px solid var(--hair);border-radius:20px;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:24px 24px 28px;box-shadow:var(--shadow)}
+.xhead{display:flex;align-items:flex-start;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--hair-soft);margin-bottom:16px}
+.xhead h2{font-size:20px;letter-spacing:-.3px}
+.xhead p{color:var(--muted);font-size:14px;margin-top:2px}
+.xbrand{width:40px;height:40px;border-radius:12px;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:20px;font-weight:700;flex:none}
+.xclose{margin-left:auto;width:40px;height:40px;border-radius:10px;border:1px solid var(--hair);display:grid;place-items:center;background:var(--surface)}
+.xclose svg{width:18px;height:18px}
+.xwallet{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 14px;border:1px solid var(--hair);border-radius:12px;background:var(--container);margin-bottom:20px;font-size:13px}
+.xwallet span:first-child{color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600;font-size:11px}
+.xsteps{list-style:none;display:flex;gap:12px;padding:0;margin:0 0 20px}
+.xsteps li{display:flex;align-items:center;gap:8px;flex:1;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.xsteps li.current,.xsteps li.done{color:var(--ink)}
+.xdot{width:28px;height:28px;border-radius:50%;border:2px solid var(--hair);display:inline-flex;align-items:center;justify-content:center;font-size:12px;flex:none;background:var(--surface)}
+.xsteps li.current .xdot{border-color:var(--ink);background:var(--ink);color:#fff}
+.xsteps li.done .xdot{border-color:var(--ink);background:var(--ink);color:#fff}
+.xsteps li.done .xdot svg{width:14px;height:14px;display:block}
+.xinput{display:flex;align-items:center;border:1px solid var(--hair);border-radius:12px;background:var(--surface);margin-top:8px}
+.xinput span{padding:0 0 0 14px;font-family:var(--mono);color:var(--muted);font-weight:600}
+.xinput .inp{border:0;flex:1;box-shadow:none}
+.xcode{font-family:var(--mono);font-size:22px;letter-spacing:.04em;padding:16px;border-radius:12px;background:var(--container);border:1px solid var(--hair);text-align:center;margin:12px 0 16px;font-weight:600}
+.xdone{display:flex;align-items:center;gap:14px;padding:16px;border:1px solid var(--hair);border-radius:16px;background:var(--container)}
+.xdone .h{display:flex;align-items:center;gap:8px}
+.xdone .h svg{width:16px;height:16px}
+.xavatar{width:48px;height:48px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.xbadge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--ink);color:#fff;font-weight:600;font-size:13px;font-family:var(--mono)}
+.xbadge svg{width:12px;height:12px}
+.btn.x-on{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.x-on svg{display:block;width:14px;height:14px}
+@media (max-width:600px){
+  .xoverlay{padding:12px}
+  .xmodal{padding:20px 16px 24px}
+  .xsteps li{font-size:0}
+  .xsteps li.current,.xsteps li.done{font-size:11px}
+}

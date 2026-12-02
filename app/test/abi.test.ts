@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { encodeFun, decodeReturn, DEAL_TYPES, TERMS_TYPES, parseUnits, formatUnits } from '../src/lib/abi.ts'
-import { FN } from '../src/lib/sel.ts'
+import { FN, HANDLE_FN } from '../src/lib/sel.ts'
 
 const require = createRequire(import.meta.url)
 const { Interface, AbiCoder } = require('../../scripts/node_modules/ethers') as typeof import('ethers')
@@ -81,4 +81,18 @@ test('encodes the apply / approve / decline calls the same way ethers does', asy
   const ev = iface.getEvent('Applied')!
   const log = iface.encodeEventLog(ev, [3n, kol, 'tapeoutcf', 'a pitch'])
   assert.deepEqual(decodeTuple(['string', 'string'], log.data), ['tapeoutcf', 'a pitch'])
+})
+
+test('encodes HandleRegistry link / unlink the same way ethers does', () => {
+  const hart = JSON.parse(readFileSync(new URL('../../contracts/out/HandleRegistry.sol/HandleRegistry.json', import.meta.url), 'utf8'))
+  const hiface = new Interface(hart.abi)
+  const sig = '0x' + 'ab'.repeat(65)
+  const wallet = '0x90f79bf6eb2c4f870365e785982e1f101e93b906'
+  assert.equal(encodeFun(HANDLE_FN.linkHandle, ['string', 'uint64', 'uint64', 'bytes'], ['tapeoutcf', 1n, 1796248904n, sig]).toLowerCase(),
+    hiface.encodeFunctionData('linkHandle', ['tapeoutcf', 1n, 1796248904n, sig]).toLowerCase())
+  assert.equal(encodeFun(HANDLE_FN.unlinkHandle, [], []).toLowerCase(), hiface.encodeFunctionData('unlinkHandle', []).toLowerCase())
+  assert.equal(encodeFun(HANDLE_FN.linked, ['address', 'string'], [wallet, 'tapeoutcf']).toLowerCase(),
+    hiface.encodeFunctionData('linked', [wallet, 'tapeoutcf']).toLowerCase())
+  assert.equal(encodeFun(HANDLE_FN.handleChallenge, ['address', 'string'], [wallet, 'devbrief']).toLowerCase(),
+    hiface.encodeFunctionData('handleChallenge', [wallet, 'devbrief']).toLowerCase())
 })

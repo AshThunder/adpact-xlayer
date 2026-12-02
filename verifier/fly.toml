@@ -1,6 +1,6 @@
 # Fly.io config for the AdPact verifier. Do not deploy until Chris approves spend and a live escrow exists.
 #   cd verifier && fly launch --no-deploy
-#   fly secrets set VERIFIER_KEY=... RPC_URL=https://rpc.xlayer.tech ESCROW=0x...
+#   fly secrets set VERIFIER_KEY=... RPC_URL=https://rpc.xlayer.tech ESCROW=0x... HANDLES=0x...
 #   fly deploy
 app = "adpact-verifier"
 primary_region = "ams"

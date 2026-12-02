@@ -57,3 +57,20 @@ export async function tapeoutCircuit(owner, transistors, circuits) {
   const ev = rc.logs.find((l) => l.address.toLowerCase() === circuits.toLowerCase() && l.topics[0] === topicId('Transfer(address,address,uint256)') && l.topics.length === 4);
   return { id: BigInt(ev.topics[3]), tx: rc.hash };
 }
+
+/** Fork-only: attest a stubbed challenge tweet and link `handle` to `who` on HandleRegistry. */
+export async function linkXHandle(who, handle, handles) {
+  const { attestHandle } = await import('../verifier/src/attest.js');
+  const { loadSigner } = await import('../verifier/src/chain.js');
+  const code = await handles.handleChallenge(who.address, handle);
+  const stubId = '2120843420050809214';
+  const tweetText = `Verifying my AdPact identity: ${code} #AdPact #XLayer`;
+  const fetchImpl = async (url) => {
+    const ok = (body) => ({ status: 200, ok: true, json: async () => body });
+    if (String(url).includes('syndication')) return ok({ id_str: stubId, user: { screen_name: handle }, text: tweetText, entities: { urls: [], user_mentions: [], hashtags: [{ text: 'AdPact' }] } });
+    return ok({ tweet: { id: stubId, author: { screen_name: handle }, text: tweetText, raw_text: { facets: [{ type: 'hashtag', original: 'AdPact' }] } } });
+  };
+  const r = await attestHandle({ handles, provider, signer: loadSigner() }, { wallet: who.address, handle, post: stubId }, fetchImpl);
+  if (r.verdict !== 'handle-ok' || !r.signature) throw new Error(`handle attest failed for @${handle}: ${r.reasons}`);
+  await (await handles.connect(who).linkHandle(handle, r.postId, r.checkedAt, r.signature)).wait();
+}

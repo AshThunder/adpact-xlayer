@@ -12,5 +12,6 @@
   },
   "deployBlock": 0,
   "verifierUrl": "",
-  "network": "Demo — no real funds"
+  "network": "Demo \u2014 no real funds",
+  "handles": "0x00000000000000000000000000000000000004d1"
 }

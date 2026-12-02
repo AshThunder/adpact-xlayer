@@ -2,20 +2,21 @@ import { useState } from 'react'
 import { addrEq, campaignTitle, chainTime, claimSlotTx, fmtAmount, isDemo, platformBps, readCampaign, revertReason, trancheAmount, SLOT_TTL } from '@/lib/chain'
 import { useWallet } from '@/lib/wallet'
 import { Field, Loading, slotState, useAction, useData } from '@/components/bits'
+import { HandleBadge, XConnectButton, useXConnect } from '@/components/XConnect'
 import { fmtDate } from '@/lib/time'
 
 export default function ClaimPage({ id }: { id: number }) {
   const w = useWallet()
+  const { handle: linked } = useXConnect()
   const { data, error } = useData(async () => ({ c: await readCampaign(id), now: Number(await chainTime()), bps: await platformBps() }), [id])
-  const [handle, setHandle] = useState('')
   const [touched, setTouched] = useState(false)
   const act = useAction()
   if (error) return <div className="wrap"><p className="alert" role="alert" style={{ marginTop: 40 }}>{error}</p></div>
   if (!data) return <Loading />
   const { c, now, bps } = data
   if (!c) return <div className="wrap main-pad"><div className="empty" style={{ marginTop: 40 }}><h2>This claim link has no campaign</h2><p>Check the link with the project that sent it.</p></div></div>
-  const h = handle.trim().replace(/^@/, '').toLowerCase()
-  const hErr = !/^[a-z0-9_]{1,15}$/.test(h) ? 'Enter your X handle: 1 to 15 letters, numbers or _.' : undefined
+  const h = linked
+  const hErr = !h ? 'Verify your 𝕏 account before claiming a slot.' : undefined
   const open = c.deals.filter((d) => slotState(d) === 'open' || (slotState(d) === 'claimed' && d.open && now > Number(d.claimedAt) + SLOT_TTL))
   const held = c.deals.find((d) => addrEq(d.terms.kol, w.address) && d.status !== 'Refunded')
   const t = c.terms
@@ -63,14 +64,17 @@ export default function ClaimPage({ id }: { id: number }) {
                 <Field label="Wallet" id="wallet" hint={isDemo() ? 'Demo wallet. Nothing is signed.' : 'Payouts go to this wallet.'}>
                   <input id="wallet" name="wallet" className="inp mono" readOnly value={w.address ?? 'Not connected'} autoComplete="off" />
                 </Field>
-                <Field label="Your X handle" id="handle" error={touched ? hErr : undefined} hint="Your post must come from this account.">
-                  <input id="handle" name="handle" className="inp mono" autoComplete="off" spellCheck={false} autoCapitalize="none" placeholder="@yourhandle…" aria-invalid={touched && !!hErr} value={handle} onChange={(e) => setHandle(e.target.value)} />
-                </Field>
+                <div>
+                  <p style={{ fontWeight: 600, marginBottom: 8 }}>Your X handle</p>
+                  {h ? <HandleBadge handle={h} /> : <p className="hint">Verify your 𝕏 account. Claiming binds this handle to the slot.</p>}
+                  <div style={{ marginTop: 8 }}><XConnectButton /></div>
+                  {touched && hErr && <p className="err">{hErr}</p>}
+                </div>
                 {isDemo() && isProject && (
                   <p className="alert ok">You are viewing as the project. <button type="button" className="rb" style={{ marginLeft: 8 }} onClick={() => w.setRole?.('creator')}>Switch to Creator</button></p>
                 )}
                 <button type="submit" className="btn k lg full" disabled={!!act.busy || !open.length || deadlinePassed}>
-                  {act.busy ? 'Claiming…' : deadlinePassed ? 'Posting deadline passed' : !open.length ? 'All slots are taken' : !w.wallet ? 'Connect wallet to claim' : 'Claim a slot'}
+                  {act.busy ? 'Claiming…' : deadlinePassed ? 'Posting deadline passed' : !open.length ? 'All slots are taken' : !w.wallet ? 'Connect wallet to claim' : !h ? 'Verify 𝕏 to claim' : 'Claim a slot'}
                 </button>
                 {act.error && <p className="alert" role="alert">{act.error}</p>}
               </div>

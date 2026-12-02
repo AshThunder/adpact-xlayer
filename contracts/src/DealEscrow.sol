@@ -44,6 +44,10 @@ interface ISiteRegistry {
 /// ERC-6551 container; the deal's stablecoins sit in that container until a verifier attestation
 /// releases them to the KOL or refunds the project. This contract holds every deal circuit, so it is
 /// the only party that can move a container's funds.
+interface IHandles {
+    function linked(address wallet, string calldata handle) external view returns (bool);
+}
+
 contract DealEscrow is EIP712, ReentrancyGuard, Pausable, Ownable {
     using SafeERC20 for IERC20;
     using Strings for uint256;
@@ -109,6 +113,7 @@ contract DealEscrow is EIP712, ReentrancyGuard, Pausable, Ownable {
     ICircuits public immutable circuits;
     IOpener public immutable opener;
     ISiteRegistry public immutable registry;
+    IHandles public immutable handles;
     uint256 public immutable processorNumber;
 
     address public verifier;
@@ -152,16 +157,19 @@ contract DealEscrow is EIP712, ReentrancyGuard, Pausable, Ownable {
     error SlotTaken();
     error LowGas();
     error AlreadyApplied();
+    error NotLinked();
     error FeeTooLow(uint256 sent, uint256 required);
 
     constructor(
         address transistors_, address circuits_, address opener_, address registry_, uint256 processorNumber_,
-        address verifier_, address feeRecipient_, uint16 platformBps_, uint256 setupMargin_, uint256 releaseFee_
+        address verifier_, address feeRecipient_, uint16 platformBps_, uint256 setupMargin_, uint256 releaseFee_,
+        address handles_
     ) EIP712("AdPact", "1") Ownable(msg.sender) {
         transistors = ITransistors(transistors_);
         circuits = ICircuits(circuits_);
         opener = IOpener(opener_);
         registry = ISiteRegistry(registry_);
+        handles = IHandles(handles_);
         processorNumber = processorNumber_;
         _config(verifier_, feeRecipient_, platformBps_, setupMargin_, releaseFee_);
     }
@@ -264,6 +272,7 @@ contract DealEscrow is EIP712, ReentrancyGuard, Pausable, Ownable {
         Deal storage d = _deals[dealId];
         if (msg.sender == d.funder) revert NotKol();
         _checkHandle(handle);
+        _requireLinked(msg.sender, handle);
         _claim(dealId, d, msg.sender, handle);
     }
 
@@ -274,6 +283,7 @@ contract DealEscrow is EIP712, ReentrancyGuard, Pausable, Ownable {
         if (f == address(0)) revert BadStatus();
         if (msg.sender == f) revert NotKol();
         _checkHandle(handle);
+        _requireLinked(msg.sender, handle);
         if (bytes(pitch).length > 280) revert BadTerms();
         if (walletSlot[campaignId][msg.sender] != 0 || handleSlot[campaignId][keccak256(bytes(handle))] != 0) revert SlotTaken();
         Application storage a = applications[campaignId][msg.sender];
@@ -291,6 +301,7 @@ contract DealEscrow is EIP712, ReentrancyGuard, Pausable, Ownable {
         if (msg.sender != d.funder) revert NotFunder();
         Application storage a = applications[d.campaignId][kol];
         if (a.status != AppStatus.Pending) revert BadStatus();
+        _requireLinked(kol, a.handle);
         _claim(dealId, d, kol, a.handle);
         a.status = AppStatus.Approved;
         emit ApplicationDecided(d.campaignId, kol, true, dealId);
@@ -448,6 +459,10 @@ contract DealEscrow is EIP712, ReentrancyGuard, Pausable, Ownable {
     }
 
     /// X handles: 1 to 15 chars of a-z, 0-9 or _, stored lowercase.
+    function _requireLinked(address kol, string memory handle) internal view {
+        if (!handles.linked(kol, handle)) revert NotLinked();
+    }
+
     function _checkHandle(string memory h) internal pure {
         bytes memory b = bytes(h);
         if (b.length == 0 || b.length > 15) revert BadHandle();

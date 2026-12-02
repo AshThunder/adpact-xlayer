@@ -3,6 +3,14 @@ import { Contract, JsonRpcProvider, Wallet } from 'ethers';
 
 const here = new URL('.', import.meta.url);
 export const ABI = JSON.parse(readFileSync(new URL('./abi.json', here)));
+export const HANDLE_ABI = [
+  'function linked(address wallet, string handle) view returns (bool)',
+  'function handleChallenge(address wallet, string handle) view returns (string)',
+  'function ownerOfHandle(string handle) view returns (address)',
+  'function hashHandle(address wallet, string handle, uint64 postId, uint64 checkedAt) view returns (bytes32)',
+  'function linkHandle(string handle, uint64 postId, uint64 checkedAt, bytes sig)',
+  'function unlinkHandle()',
+];
 export const Verdict = { PostOk: 1, Fail: 3 };
 export const DOMAIN = { name: 'AdPact', version: '1' };
 export const Status = ['None', 'Funded', 'Live', 'Paid', 'Refunded'];
@@ -14,6 +22,7 @@ export function config() {
   return {
     rpc: process.env.RPC_URL || deploy.rpc || 'http://127.0.0.1:8546',
     escrow: process.env.ESCROW || deploy.escrow,
+    handles: process.env.HANDLES || deploy.handles,
     keyFile: process.env.VERIFIER_KEY_FILE || new URL('../../.fork/verifier.key', here).pathname,
     // VERIFIER_KEY may hold the hex key (Fly/Render secret). Never log it.
     key: process.env.VERIFIER_KEY || undefined,
@@ -23,7 +32,8 @@ export function config() {
 export function connect(cfg = config()) {
   const provider = new JsonRpcProvider(cfg.rpc, undefined, { staticNetwork: true });
   const escrow = new Contract(cfg.escrow, ABI, provider);
-  return { provider, escrow, cfg };
+  const handles = cfg.handles ? new Contract(cfg.handles, HANDLE_ABI, provider) : null;
+  return { provider, escrow, handles, cfg };
 }
 
 /** Loads the verifier key from VERIFIER_KEY or a chmod-600 file. The key is never logged. */
@@ -74,4 +84,14 @@ export async function signTranche(signer, escrow, { dealId, postId, index, check
     { name: 'dealId', type: 'uint256' }, { name: 'postId', type: 'uint64' }, { name: 'index', type: 'uint8' }, { name: 'checkedAt', type: 'uint64' },
   ] };
   return signer.signTypedData(await domain(escrow), types, { dealId, postId, index, checkedAt });
+}
+
+/** Handle attestation bound to the HandleRegistry (verifyingContract is the registry). */
+export async function signHandle(signer, handles, { wallet, handle, postId, checkedAt }) {
+  const net = await handles.runner.provider.getNetwork();
+  const domain = { ...DOMAIN, chainId: net.chainId, verifyingContract: await handles.getAddress() };
+  const types = { HandleAttestation: [
+    { name: 'wallet', type: 'address' }, { name: 'handle', type: 'string' }, { name: 'postId', type: 'uint64' }, { name: 'checkedAt', type: 'uint64' },
+  ] };
+  return signer.signTypedData(domain, types, { wallet, handle, postId, checkedAt });
 }
