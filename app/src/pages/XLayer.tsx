@@ -35,7 +35,7 @@ export default function XLayer() {
           ))}
         </div>
 
-        <div className="sec-head" style={{ marginTop: 64 }}>
+        <div className="sec-head" style={{ marginTop: 40 }}>
           <h2>What AdPact adds to X Layer</h2>
           <p>Every campaign that runs here brings the following. AdPact is live on X Layer mainnet.</p>
         </div>

@@ -54,7 +54,8 @@ export default function CampaignPage({ id, focusApply }: { id: number; focusAppl
             <button type="button" className="btn sm" onClick={appsQ.reload}>Retry</button>
           </p>
         )}
-        <div className="grid2 lift">
+        <div className={apps.length === 0 && c.deals.length <= 2 ? 'stack lift fill-narrow' : 'grid2 lift'}>
+          <div className="stack">
           <div className="card">
             <h2>Slots</h2>
             <p className="sub">One deal per creator. Creators apply for open slots, or take one through the share link.</p>
@@ -88,6 +89,34 @@ export default function CampaignPage({ id, focusApply }: { id: number; focusAppl
             </div>
             {act.error && <p className="alert" role="alert" style={{ marginTop: 16 }}>{act.error}</p>}
           </div>
+          <div className="card" id="applications" style={{ scrollMarginTop: 96 }}>
+            <h2>Applications</h2>
+            <p className="sub">{mine ? 'Creators who asked for a slot. Approving binds them to the next open slot; they then have 72 hours to post.' : 'Creators who applied to this campaign.'}</p>
+            {apps.length === 0 && <p className="hint" style={{ marginTop: 16 }}>No applications yet.</p>}
+            <div className="apps">
+              {pending.map((a) => (
+                <div key={a.kol} className="app">
+                  <div>
+                    <p className="h">@{a.handle} <span className="chipx claimed">Pending</span></p>
+                    {a.pitch && <p className="pitch">{a.pitch}</p>}
+                  </div>
+                  {mine && (
+                    <div className="actions">
+                      <button type="button" className="btn k sm" disabled={!!act.busy || !free || closed} onClick={() => act.run('ok' + a.kol, async () => { try { await approveApplicationTx(w.wallet!, free!.id, a.kol) } catch (e) { throw new Error(revertReason(e)) } })}><Check />{act.busy === 'ok' + a.kol ? 'Approving…' : free ? `Approve into deal ${free.id}` : 'No open slot'}</button>
+                      <button type="button" className="btn o sm" disabled={!!act.busy} onClick={() => act.run('no' + a.kol, async () => { try { await declineApplicationTx(w.wallet!, id, a.kol) } catch (e) { throw new Error(revertReason(e)) } })}>Decline</button>
+                    </div>
+                  )}
+                </div>
+              ))}
+              {decided.map((a: Application) => (
+                <div key={a.kol} className="app quiet">
+                  <p className="h">@{a.handle} <span className={`chipx ${a.status === 'Approved' ? 'paid' : 'refunded'}`}>{a.status === 'Approved' && <Check />}{a.status}{a.dealId ? ` · deal ${a.dealId}` : ''}</span></p>
+                </div>
+              ))}
+            </div>
+            {act.error && <p className="alert" role="alert" style={{ marginTop: 16 }}>{act.error}</p>}
+          </div>
+          </div>
           <div className="side">
             {!mine && <ApplyCard id={id} app={myApp} holding={holding?.id} closed={closed} full={!free} innerRef={applyRef} />}
             <div className="card yel">
@@ -115,33 +144,6 @@ export default function CampaignPage({ id, focusApply }: { id: number; focusAppl
             {isDemo() && !mine && <p className="hint">You are viewing as the creator. Switch to Project in the demo bar to manage slots.</p>}
           </div>
         </div>
-          <div className="card" id="applications" style={{ marginTop: 24, scrollMarginTop: 96 }}>
-            <h2>Applications</h2>
-            <p className="sub">{mine ? 'Creators who asked for a slot. Approving binds them to the next open slot; they then have 72 hours to post.' : 'Creators who applied to this campaign.'}</p>
-            {apps.length === 0 && <p className="hint" style={{ marginTop: 16 }}>No applications yet.</p>}
-            <div className="apps">
-              {pending.map((a) => (
-                <div key={a.kol} className="app">
-                  <div>
-                    <p className="h">@{a.handle} <span className="chipx claimed">Pending</span></p>
-                    {a.pitch && <p className="pitch">{a.pitch}</p>}
-                  </div>
-                  {mine && (
-                    <div className="actions">
-                      <button type="button" className="btn k sm" disabled={!!act.busy || !free || closed} onClick={() => act.run('ok' + a.kol, async () => { try { await approveApplicationTx(w.wallet!, free!.id, a.kol) } catch (e) { throw new Error(revertReason(e)) } })}><Check />{act.busy === 'ok' + a.kol ? 'Approving…' : free ? `Approve into deal ${free.id}` : 'No open slot'}</button>
-                      <button type="button" className="btn o sm" disabled={!!act.busy} onClick={() => act.run('no' + a.kol, async () => { try { await declineApplicationTx(w.wallet!, id, a.kol) } catch (e) { throw new Error(revertReason(e)) } })}>Decline</button>
-                    </div>
-                  )}
-                </div>
-              ))}
-              {decided.map((a: Application) => (
-                <div key={a.kol} className="app quiet">
-                  <p className="h">@{a.handle} <span className={`chipx ${a.status === 'Approved' ? 'paid' : 'refunded'}`}>{a.status === 'Approved' && <Check />}{a.status}{a.dealId ? ` · deal ${a.dealId}` : ''}</span></p>
-                </div>
-              ))}
-            </div>
-            {act.error && <p className="alert" role="alert" style={{ marginTop: 16 }}>{act.error}</p>}
-          </div>
       </div>
     </>
   )
