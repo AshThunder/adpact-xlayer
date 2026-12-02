@@ -1,0 +1,188 @@
+{
+  "network": "X Layer mainnet",
+  "chainId": 196,
+  "measuredAt": "2026-12-02T11:20:46+01:00",
+  "mode": "minimal",
+  "testToken": "USDT0",
+  "deployer": "0x08e6e275803793ddF64e47206e1BcBF4a3995773",
+  "verifier": "0xD5127029161b534A0c177b139238f11959f0baCa",
+  "escrow": {
+    "address": "0xEe8dC96F860824135593f425a5a7F25240558B54",
+    "tx": "0xa21eef8cd82909c59fb5e1604b0e100715cd3aee270e14552f245ae310775f81",
+    "deployBlock": 77437757,
+    "gasUsed": "5520419"
+  },
+  "handles": {
+    "address": "0xa5e23D04617fAB47B7Bb52a876b1b43a0E66734b",
+    "tx": "0xd6f86ee1ce265baa43ac80652a35cb84e05abb3716cdfc75c9b03677aff7e938",
+    "deployBlock": 77437754,
+    "gasUsed": "1047406"
+  },
+  "processor": {
+    "transistors": "0xba69378C6fB94B95404D1b37f8c064a23c073dC2",
+    "circuits": "0x82a4E3c07FA0a95AACA99C2296986416dbE08f17",
+    "processorNumber": 473,
+    "createCpuTx": "0x3655dcb0a12685848c6fa1d37b84073d2487a039344b868f653febe2716f8b65"
+  },
+  "testCampaign": {
+    "dealId": "1",
+    "campaignId": "1",
+    "container": "0x6877557744D427Af3688Ac922A71d60d9Fa25D64",
+    "circuitId": "1",
+    "token": "0x779Ded0c9e1022225f8E0630b35a9b54bE713736",
+    "symbol": "USDT0",
+    "amountInContainer": "1000000",
+    "usdcInContainer": "1000000",
+    "setupFee": "92600000000000000"
+  },
+  "configure": {
+    "stockNand": 1,
+    "nandStock": "1",
+    "perGate": "1000000",
+    "setupFee1": "92600000000000000",
+    "setupFee2": "93900000000000000"
+  },
+  "txs": [
+    {
+      "label": "wokb-deposit",
+      "hash": "0x263a1d7822be164e32178b67840ff20e150124f123ed689d61df9de71a95ce1f",
+      "gasUsed": "49054",
+      "block": 77437708,
+      "explorer": "https://www.oklink.com/x-layer/tx/0x263a1d7822be164e32178b67840ff20e150124f123ed689d61df9de71a95ce1f"
+    },
+    {
+      "label": "wokb-approve",
+      "hash": "0xd88620528d89aa7e7508474fb76a738b9c71cec4045ea5fac442dd893d84ed1f",
+      "gasUsed": "46097",
+      "block": 77437710,
+      "explorer": "https://www.oklink.com/x-layer/tx/0xd88620528d89aa7e7508474fb76a738b9c71cec4045ea5fac442dd893d84ed1f"
+    },
+    {
+      "label": "swap-bem",
+      "hash": "0x55c5f54f946b6d4030226027320f9d5b6659c1be91d3ffbc8bcd8e92064ecf3d",
+      "gasUsed": "128508",
+      "block": 77437716,
+      "explorer": "https://www.oklink.com/x-layer/tx/0x55c5f54f946b6d4030226027320f9d5b6659c1be91d3ffbc8bcd8e92064ecf3d"
+    },
+    {
+      "label": "wokb-withdraw",
+      "hash": "0xd720aa20bedfaad103ccc9a60939487dd9b065ade66aba7195c4c052cd93c719",
+      "gasUsed": "34465",
+      "block": 77437723,
+      "explorer": "https://www.oklink.com/x-layer/tx/0xd720aa20bedfaad103ccc9a60939487dd9b065ade66aba7195c4c052cd93c719"
+    },
+    {
+      "label": "approve-factory",
+      "hash": "0x4447dd11ccaf68668ab5978a243ed92aba20e2b103f4cff5713ba9e5175dac68",
+      "gasUsed": "46393",
+      "block": 77437730,
+      "explorer": "https://www.oklink.com/x-layer/tx/0x4447dd11ccaf68668ab5978a243ed92aba20e2b103f4cff5713ba9e5175dac68"
+    },
+    {
+      "label": "createCPU",
+      "hash": "0x3655dcb0a12685848c6fa1d37b84073d2487a039344b868f653febe2716f8b65",
+      "gasUsed": "726501",
+      "block": 77437732,
+      "explorer": "https://www.oklink.com/x-layer/tx/0x3655dcb0a12685848c6fa1d37b84073d2487a039344b868f653febe2716f8b65"
+    },
+    {
+      "label": "wokb-deposit",
+      "hash": "0xb617f901b5c81626645134f4e00ac4f709518dac6c6570f9134d674abf64497d",
+      "gasUsed": "49054",
+      "block": 77437738,
+      "explorer": "https://www.oklink.com/x-layer/tx/0xb617f901b5c81626645134f4e00ac4f709518dac6c6570f9134d674abf64497d"
+    },
+    {
+      "label": "wokb-approve",
+      "hash": "0xeb5b49ece4e8a25f59eed2c930bbfa909d28d57b2d660f1b3b7422b5d20bbb6d",
+      "gasUsed": "28997",
+      "block": 77437741,
+      "explorer": "https://www.oklink.com/x-layer/tx/0xeb5b49ece4e8a25f59eed2c930bbfa909d28d57b2d660f1b3b7422b5d20bbb6d"
+    },
+    {
+      "label": "swap-bem",
+      "hash": "0x4f8c1322e7eaf9766b551cd8aadb6827fd45e0a0e0a6dad0bcb4f5254d5ad3f8",
+      "gasUsed": "128508",
+      "block": 77437746,
+      "explorer": "https://www.oklink.com/x-layer/tx/0x4f8c1322e7eaf9766b551cd8aadb6827fd45e0a0e0a6dad0bcb4f5254d5ad3f8"
+    },
+    {
+      "label": "wokb-withdraw",
+      "hash": "0x145d455103c1e51c78f5b10e177303783f8a32f6baa1b66ecedcdb9e94df6aa8",
+      "gasUsed": "34453",
+      "block": 77437748,
+      "explorer": "https://www.oklink.com/x-layer/tx/0x145d455103c1e51c78f5b10e177303783f8a32f6baa1b66ecedcdb9e94df6aa8"
+    },
+    {
+      "label": "deploy-HandleRegistry",
+      "hash": "0xd6f86ee1ce265baa43ac80652a35cb84e05abb3716cdfc75c9b03677aff7e938",
+      "gasUsed": "1047406",
+      "block": 77437754,
+      "explorer": "https://www.oklink.com/x-layer/tx/0xd6f86ee1ce265baa43ac80652a35cb84e05abb3716cdfc75c9b03677aff7e938"
+    },
+    {
+      "label": "deploy-DealEscrow",
+      "hash": "0xa21eef8cd82909c59fb5e1604b0e100715cd3aee270e14552f245ae310775f81",
+      "gasUsed": "5520419",
+      "block": 77437757,
+      "explorer": "https://www.oklink.com/x-layer/tx/0xa21eef8cd82909c59fb5e1604b0e100715cd3aee270e14552f245ae310775f81"
+    },
+    {
+      "label": "setToken-USDC",
+      "hash": "0xbf0ec0bac7c24670881a457d3e12088a190d0557bb6e97c3d712aebae02038b7",
+      "gasUsed": "47274",
+      "block": 77437763,
+      "explorer": "https://www.oklink.com/x-layer/tx/0xbf0ec0bac7c24670881a457d3e12088a190d0557bb6e97c3d712aebae02038b7"
+    },
+    {
+      "label": "setToken-USDT",
+      "hash": "0x64acaa940983286c6808e316f7c91582f1e5c6aa7fd7337b732d13e6ad737a0c",
+      "gasUsed": "47274",
+      "block": 77437770,
+      "explorer": "https://www.oklink.com/x-layer/tx/0x64acaa940983286c6808e316f7c91582f1e5c6aa7fd7337b732d13e6ad737a0c"
+    },
+    {
+      "label": "setToken-USDT0",
+      "hash": "0xe1f9f7b0f25b7ff06bf94cd0aaf60d1a8e95a3909287072100be5c08a60d2916",
+      "gasUsed": "47274",
+      "block": 77437776,
+      "explorer": "https://www.oklink.com/x-layer/tx/0xe1f9f7b0f25b7ff06bf94cd0aaf60d1a8e95a3909287072100be5c08a60d2916"
+    },
+    {
+      "label": "bem-to-escrow",
+      "hash": "0xfd2f07d43e7c4d852bc9cd6e086e426e3b63ac7c841a0ac0cb9da9552926594b",
+      "gasUsed": "46786",
+      "block": 77437783,
+      "explorer": "https://www.oklink.com/x-layer/tx/0xfd2f07d43e7c4d852bc9cd6e086e426e3b63ac7c841a0ac0cb9da9552926594b"
+    },
+    {
+      "label": "stockNand",
+      "hash": "0x269e7a7eddab07837671039ab4ec15ae3bd9f050b0a95ac3c76e9db8a816cd9f",
+      "gasUsed": "200778",
+      "block": 77437789,
+      "explorer": "https://www.oklink.com/x-layer/tx/0x269e7a7eddab07837671039ab4ec15ae3bd9f050b0a95ac3c76e9db8a816cd9f"
+    },
+    {
+      "label": "approve-USDT0",
+      "hash": "0x112edb7bd393261e31f04aa6dd2f7bb5432269074248e221355e5e874cae88b7",
+      "gasUsed": "53365",
+      "block": 77437797,
+      "explorer": "https://www.oklink.com/x-layer/tx/0x112edb7bd393261e31f04aa6dd2f7bb5432269074248e221355e5e874cae88b7"
+    },
+    {
+      "label": "createDeal-1USDT0",
+      "hash": "0xc00c3311c83aad5a3d43f31b391fdb4d9513bc0b49ed7cfdd0a05df42b51e61c",
+      "gasUsed": "905347",
+      "block": 77437803,
+      "explorer": "https://www.oklink.com/x-layer/tx/0xc00c3311c83aad5a3d43f31b391fdb4d9513bc0b49ed7cfdd0a05df42b51e61c"
+    }
+  ],
+  "verifierHost": "https://adpact-verifier.fly.dev",
+  "finalBalancesObserved": {
+    "okb": "0.015821511157236016",
+    "bem": "0.0",
+    "usdc": "0.0",
+    "usdt0": "0.096721",
+    "at": "2026-12-02T11:21:10+01:00"
+  }
+}

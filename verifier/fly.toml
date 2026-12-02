@@ -1,7 +1,6 @@
-# Fly.io config for the AdPact verifier. Do not deploy until Chris approves spend and a live escrow exists.
-#   cd verifier && fly launch --no-deploy
-#   fly secrets set VERIFIER_KEY=... RPC_URL=https://rpc.xlayer.tech ESCROW=0x... HANDLES=0x...
-#   fly deploy
+# Fly.io config for the AdPact verifier on Chris's new personal org (chrisgoldgb).
+# Deploy with:
+#   env -u FLY_API_TOKEN -u FLY_ACCESS_TOKEN HOME=/home/box/.fly-chrisgoldgb /home/box/.fly/bin/flyctl
 app = "adpact-verifier"
 primary_region = "ams"
 
@@ -11,6 +10,9 @@ primary_region = "ams"
 [env]
   PORT = "8787"
   RPC_URL = "https://rpc.xlayer.tech"
+  ESCROW = "0xEe8dC96F860824135593f425a5a7F25240558B54"
+  HANDLES = "0xa5e23D04617fAB47B7Bb52a876b1b43a0E66734b"
+  CORS_ORIGINS = "https://adpact.xyz,https://www.adpact.xyz,https://adpact-xlayer.vercel.app"
 
 [http_service]
   internal_port = 8787
@@ -21,6 +23,11 @@ primary_region = "ams"
   min_machines_running = 1
   [http_service.http_options]
     idle_timeout = 60
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
+  cpus = 1
 
 [checks]
   [checks.health]

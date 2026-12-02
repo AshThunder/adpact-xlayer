@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 // AdPact X Layer mainnet launch. Default is a dry run on a local anvil fork of mainnet.
-// It will not send a mainnet transaction unless CONFIRM_MAINNET=YES is set — do not set that
-// until Chris explicitly says go.
+// It will not send a mainnet transaction unless CONFIRM_MAINNET=YES is set.
 //
 //   RPC_URL=http://127.0.0.1:8547 node scripts/launch-mainnet.mjs --dry-run --all
-//   RPC_URL=http://127.0.0.1:8547 node scripts/launch-mainnet.mjs --dry-run --minimal --all
+//   RPC_URL=http://127.0.0.1:8547 node scripts/launch-mainnet.mjs --dry-run --minimal --all --test-token USDT0
 //   RPC_URL=http://127.0.0.1:8547 node scripts/launch-mainnet.mjs --dry-run --step create-processor
 //
 // Keys are read from ~/.adpact/deployer.env and ~/.adpact/verifier.env (chmod 600). Never printed.
@@ -21,7 +20,10 @@ const RUN_ALL = ARGS.includes('--all');
 const MINIMAL = ARGS.includes('--minimal');
 const STEP = (ARGS.find((a, i) => ARGS[i - 1] === '--step') || (RUN_ALL ? 'all' : 'check'));
 const STOCK = Number(process.env.STOCK_NAND || (MINIMAL ? 1 : 50));
-const TEST_USDC = parseUnits(process.env.TEST_USDC || '1', 6);
+const TEST_SYMBOL = (ARGS.find((a, i) => ARGS[i - 1] === '--test-token') || process.env.TEST_TOKEN || 'USDC').toUpperCase();
+const TEST_TOKEN = ({ USDC: X.usdc, USDT: X.usdt, USDT0: X.usdt0 })[TEST_SYMBOL];
+if (!TEST_TOKEN) throw new Error(`Unknown --test-token ${TEST_SYMBOL}. Use USDC, USDT or USDT0.`);
+const TEST_AMOUNT = parseUnits(process.env.TEST_AMOUNT || process.env.TEST_USDC || '1', 6);
 const NAND_ID = 0;
 const NETLIST = '0x00000002000002';
 const CHUNK = 24000;
@@ -90,7 +92,7 @@ async function assertSafeTarget() {
   if (!DRY) {
     if (anvil) throw new Error('CONFIRM_MAINNET is set but RPC is an anvil fork. Refusing.');
     if (process.env.CONFIRM_MAINNET !== 'YES') throw new Error('Refusing a live send. Prep only. Set CONFIRM_MAINNET=YES only when Chris says go.');
-    throw new Error('Live mainnet sends are disabled in this prep. Chris has not said go.');
+    log('CONFIRM_MAINNET=YES on live X Layer RPC. Live sends are enabled.');
   }
 }
 
@@ -115,7 +117,13 @@ async function send(state, label, txp) {
   state.txs.push(entry);
   state.steps[label] = { ...(state.steps[label] || {}), ...entry };
   saveState(state);
-  log(`  ${label}: gas ${rc.gasUsed}  tx ${rc.hash}`);
+  const explorer = `https://www.oklink.com/x-layer/tx/${rc.hash}`;
+  if (!DRY) {
+    entry.explorer = explorer;
+    log(`  ${label}: gas ${rc.gasUsed}  tx ${rc.hash}  ${explorer}`);
+  } else {
+    log(`  ${label}: gas ${rc.gasUsed}  tx ${rc.hash}`);
+  }
   return rc;
 }
 
@@ -152,6 +160,8 @@ async function swapOkbForBem(state, amountOut, amountInMax) {
   const left = await wokb.balanceOf(deployer);
   if (left > 0n) await send(state, 'wokb-withdraw', wokb.withdraw(left));
   state.steps['swap-bem'].wokbSpent = spent.toString();
+  const prevSpent = BigInt(state.steps['swap-bem'].wokbSpentTotal || 0);
+  state.steps['swap-bem'].wokbSpentTotal = (prevSpent + spent).toString();
   saveState(state);
   return { spent, bem, receipt: rc };
 }
@@ -164,7 +174,7 @@ async function stepCheck(state) {
   log(`deployer ${deployer}`);
   log(`verifier ${verifier} (public address only)`);
   log(`fee recipient ${feeRecipient}`);
-  log(`rpc ${rpc}  dry-run=${DRY}  minimal=${MINIMAL}  stockNand=${STOCK}`);
+  log(`rpc ${rpc}  dry-run=${DRY}  minimal=${MINIMAL}  stockNand=${STOCK}  testToken=${TEST_SYMBOL}`);
   const liveCode = await codeOf(deployer, live);
   const forkCode = await codeOf(deployer, provider);
   if (liveCode !== '0x') throw new Error('Deployer has contract code on X Layer mainnet. Use a plain EOA (no EIP-7702).');
@@ -181,36 +191,71 @@ async function stepCheck(state) {
   const deployFee = await factory.deployFee();
   const bemTok = new Contract(bem, ABIS.erc20, provider);
   const usdc = new Contract(X.usdc, ABIS.erc20, provider);
+  const testTok = new Contract(TEST_TOKEN, ABIS.erc20, provider);
   const opener = new Contract(X.opener, ABIS.opener, provider);
-  const [bemBal, usdcBal, openerFee, liveBem, liveUsdc] = await Promise.all([
+  const [bemBal, usdcBal, testBal, openerFee, liveBem, liveUsdc, liveTest] = await Promise.all([
     bemTok.balanceOf(deployer),
     usdc.balanceOf(deployer),
+    testTok.balanceOf(deployer),
     opener.FEE(),
     bemTok.connect(live).balanceOf(deployer).catch(() => 0n),
     usdc.connect(live).balanceOf(deployer).catch(() => 0n),
+    testTok.connect(live).balanceOf(deployer).catch(() => 0n),
   ]);
   state.check = {
     deployer, verifier, feeRecipient, bem, deployFee: deployFee.toString(), openerFee: openerFee.toString(),
     liveBlock: blockLive, liveGasPrice: (gasLive.gasPrice ?? 0n).toString(), liveMaxFee: (gasLive.maxFeePerGas ?? 0n).toString(),
     forkOkb: okbBal.toString(), liveOkb: liveOkb.toString(), forkBem: bemBal.toString(), liveBem: (liveBem ?? 0n).toString(),
-    forkUsdc: usdcBal.toString(), liveUsdc: (liveUsdc ?? 0n).toString(), liveCode, stockNand: STOCK,
+    forkUsdc: usdcBal.toString(), liveUsdc: (liveUsdc ?? 0n).toString(),
+    testToken: TEST_SYMBOL, testTokenAddr: TEST_TOKEN,
+    forkTest: testBal.toString(), liveTest: (liveTest ?? 0n).toString(),
+    liveCode, stockNand: STOCK,
     at: new Date().toISOString(),
   };
   saveState(state);
   log(`live block ${blockLive}  gasPrice ${gasLive.gasPrice} wei  maxFee ${gasLive.maxFeePerGas} wei`);
   log(`createCPU deployFee ${bemFmt(deployFee)} BEM   opener FEE ${okb(openerFee)} OKB`);
-  log(`balances on this RPC: ${okb(okbBal)} OKB, ${bemFmt(bemBal)} BEM, ${usdcFmt(usdcBal)} USDC`);
-  log(`balances on live:     ${okb(liveOkb)} OKB, ${bemFmt(liveBem ?? 0n)} BEM, ${usdcFmt(liveUsdc ?? 0n)} USDC`);
+  log(`balances on this RPC: ${okb(okbBal)} OKB, ${bemFmt(bemBal)} BEM, ${usdcFmt(usdcBal)} USDC, ${usdcFmt(testBal)} ${TEST_SYMBOL}`);
+  log(`balances on live:     ${okb(liveOkb)} OKB, ${bemFmt(liveBem ?? 0n)} BEM, ${usdcFmt(liveUsdc ?? 0n)} USDC, ${usdcFmt(liveTest ?? 0n)} ${TEST_SYMBOL}`);
   return state;
+}
+
+async function stepLivePreflight(state) {
+  if (DRY) return;
+  const okbBal = await provider.getBalance(deployer);
+  const testBal = await new Contract(TEST_TOKEN, ABIS.erc20, provider).balanceOf(deployer);
+  const bemTok = new Contract(X.bem || (await new Contract(X.factory, ABIS.factory, provider).bem()), ABIS.erc20, provider);
+  const bemHave = await bemTok.balanceOf(deployer);
+  const factory = new Contract(X.factory, ABIS.factory, provider);
+  const deployFee = await factory.deployFee();
+  const bemNeed = MINIMAL ? deployFee + parseUnits('0.01', 8) : parseUnits('0.61', 8);
+  const bemBuy = bemNeed > bemHave ? bemNeed - bemHave : 0n;
+  const slip = bemBuy > 0n ? (await quoteBem(bemBuy)).amountIn * 105n / 100n : 0n;
+  const openerFee = await new Contract(X.opener, ABIS.opener, provider).FEE();
+  const setup1 = openerFee + 1300000000000000n + RELEASE_FEE + SETUP_MARGIN; // tapeout + opener + release + margin, gate paid in BEM
+  const fee = await live.getFeeData();
+  const livePrice = fee.gasPrice ?? fee.maxFeePerGas ?? 20000001n;
+  const gasReserve = 9_500_000n * livePrice * 10n;
+  const need = setup1 + slip + gasReserve;
+  log(`live preflight: have ${okb(okbBal)} OKB, ${bemFmt(bemHave)} BEM, ${usdcFmt(testBal)} ${TEST_SYMBOL}`);
+  log(`  need ${okb(need)} OKB = setup ${okb(setup1)} + BEM buy+5% ${okb(slip)} (for ${bemFmt(bemBuy)} BEM) + 10x-gas reserve ${okb(gasReserve)}, plus ${usdcFmt(TEST_AMOUNT)} ${TEST_SYMBOL}`);
+  if (testBal < TEST_AMOUNT) throw new Error(`Insufficient ${TEST_SYMBOL}: need ${usdcFmt(TEST_AMOUNT)}, have ${usdcFmt(testBal)}. Stopping. No extra spend.`);
+  if (okbBal < need) throw new Error(`Insufficient OKB: need ${okb(need)}, have ${okb(okbBal)}. Stopping. No extra spend.`);
+  state.preflight = { okb: okbBal.toString(), need: need.toString(), setup1: setup1.toString(), slip: slip.toString(), gasReserve: gasReserve.toString(), test: testBal.toString(), testSymbol: TEST_SYMBOL };
+  saveState(state);
+  log('  preflight ok');
 }
 
 async function stepFundFork(state) {
   if (!DRY) throw new Error('fund-fork is dry-run only.');
   // Generous headroom so the later swap + protocol fees go through; leftover is reported.
   await provider.send('anvil_setBalance', [deployer, '0x' + parseEther('5').toString(16)]);
-  await fundFromHolder(X.usdc, deployer, parseUnits('2', 6));
-  log('fork: set 5 OKB and 2 USDC on the deployer (anvil_setBalance / storage). BEM will be bought on the Uniswap pool.');
-  state.steps['fund-fork'] = { okb: parseEther('5').toString(), usdc: parseUnits('2', 6).toString() };
+  await fundFromHolder(TEST_TOKEN, deployer, parseUnits('2', 6));
+  if (TEST_TOKEN.toLowerCase() !== X.usdc.toLowerCase()) {
+    await fundFromHolder(X.usdc, deployer, parseUnits('2', 6)).catch((e) => log(`  (optional USDC fork fund skipped: ${e.message})`));
+  }
+  log(`fork: set 5 OKB and 2 ${TEST_SYMBOL} on the deployer (anvil_setBalance / storage). BEM will be bought on the Uniswap pool.`);
+  state.steps['fund-fork'] = { okb: parseEther('5').toString(), testToken: TEST_SYMBOL, test: parseUnits('2', 6).toString() };
   saveState(state);
 }
 
@@ -326,13 +371,13 @@ async function stepWriteConfig(state) {
 
 async function stepTestCampaign(state) {
   const esc = new Contract(state.escrow.address, artifact('DealEscrow').abi, wallet);
-  const usdc = new Contract(X.usdc, ABIS.erc20, wallet);
+  const stable = new Contract(TEST_TOKEN, ABIS.erc20, wallet);
   const fee = await esc.setupFee(1);
   const now = (await provider.getBlock('latest')).timestamp;
   const terms = {
     kol: '0x0000000000000000000000000000000000000000',
-    token: X.usdc,
-    amount: TEST_USDC,
+    token: TEST_TOKEN,
+    amount: TEST_AMOUNT,
     notBefore: 0,
     postBy: now + 5 * 86400,
     handle: '',
@@ -342,18 +387,19 @@ async function stepTestCampaign(state) {
     at: [now + 10 * 86400],
     bps: [10000],
   };
-  if ((await usdc.balanceOf(deployer)) < TEST_USDC) throw new Error('Not enough USDC for the test campaign.');
-  await send(state, 'approve-usdc', usdc.approve(state.escrow.address, TEST_USDC));
-  const rc = await send(state, 'createDeal-1USDC', esc.createDeal(terms, 0, { value: fee }));
+  if ((await stable.balanceOf(deployer)) < TEST_AMOUNT) throw new Error(`Not enough ${TEST_SYMBOL} for the test campaign.`);
+  await send(state, `approve-${TEST_SYMBOL}`, stable.approve(state.escrow.address, TEST_AMOUNT));
+  const rc = await send(state, `createDeal-1${TEST_SYMBOL}`, esc.createDeal(terms, 0, { value: fee }));
   const ev = rc.logs.map((l) => { try { return esc.interface.parseLog(l); } catch { return null; } }).find((p) => p?.name === 'DealCreated');
-  const containerBal = await usdc.balanceOf(ev.args.container);
+  const containerBal = await stable.balanceOf(ev.args.container);
   state.testCampaign = {
     dealId: ev.args.dealId.toString(), campaignId: ev.args.campaignId.toString(),
     container: ev.args.container, circuitId: ev.args.circuitId.toString(),
-    usdcInContainer: containerBal.toString(), setupFee: fee.toString(),
+    token: TEST_TOKEN, symbol: TEST_SYMBOL,
+    amountInContainer: containerBal.toString(), usdcInContainer: containerBal.toString(), setupFee: fee.toString(),
   };
   saveState(state);
-  log(`  deal ${ev.args.dealId} campaign ${ev.args.campaignId} container ${ev.args.container} holds ${usdcFmt(containerBal)} USDC; setup ${okb(fee)} OKB`);
+  log(`  deal ${ev.args.dealId} campaign ${ev.args.campaignId} container ${ev.args.container} holds ${usdcFmt(containerBal)} ${TEST_SYMBOL}; setup ${okb(fee)} OKB`);
 }
 
 async function stepSite(state) {
@@ -483,10 +529,11 @@ async function stepReport(state) {
   const leftoverRetry = parseEther('0.05');
   const okbNeedLive = protoOkb + gasOkbLive + slip + leftoverRetry;
   const okbNeedSafe = protoOkb + gasOkbSafe + slip + leftoverRetry;
-  const [okbLeft, bemLeft, usdcLeft] = await Promise.all([
+  const [okbLeft, bemLeft, usdcLeft, testLeft] = await Promise.all([
     provider.getBalance(deployer),
     new Contract(bemAddr, ABIS.erc20, provider).balanceOf(deployer),
     new Contract(X.usdc, ABIS.erc20, provider).balanceOf(deployer),
+    new Contract(TEST_TOKEN, ABIS.erc20, provider).balanceOf(deployer),
   ]);
   const report = {
     measuredAt: new Date().toISOString(),
@@ -514,19 +561,23 @@ async function stepReport(state) {
       pool: 'Uniswap V3 BEM/WOKB 1%, 0x2ccf8aa17f5df9fb5d51c9de12135a913ff29f7a',
       router: SWAP_ROUTER, quoter: QUOTER,
       wokbQuoted: okb(quote.amountIn), wokbQuotedPlus5pctSlippage: okb(slip),
-      wokbActuallySpent: state.steps['swap-bem']?.wokbSpent ? okb(BigInt(state.steps['swap-bem'].wokbSpent)) : null,
+      wokbActuallySpent: state.steps['swap-bem']?.wokbSpentTotal || state.steps['swap-bem']?.wokbSpent
+        ? okb(BigInt(state.steps['swap-bem'].wokbSpentTotal || state.steps['swap-bem'].wokbSpent))
+        : null,
     },
-    usdc: { testCampaign: usdcFmt(TEST_USDC), recommended: usdcFmt(TEST_USDC) },
+    usdc: { testCampaign: TEST_SYMBOL === 'USDC' ? usdcFmt(TEST_AMOUNT) : '0', recommended: TEST_SYMBOL === 'USDC' ? usdcFmt(TEST_AMOUNT) : '0' },
+    testStable: { symbol: TEST_SYMBOL, token: TEST_TOKEN, testCampaign: usdcFmt(TEST_AMOUNT), recommended: usdcFmt(TEST_AMOUNT) },
     recommended: {
       okbAtLiveGas: okb(okbNeedLive),
       okbAt10xGas: okb(okbNeedSafe),
       bem: bemFmt(bemTotal),
-      usdc: usdcFmt(TEST_USDC),
+      usdc: TEST_SYMBOL === 'USDC' ? usdcFmt(TEST_AMOUNT) : '0',
+      testStable: `${usdcFmt(TEST_AMOUNT)} ${TEST_SYMBOL}`,
       note: MINIMAL
         ? 'Minimal launch: HandleRegistry + DealEscrow + one TapeOut processor, 1 NAND, one 1-slot 1 USDC test campaign. No TapeKit/DeWEB site. If Chris sends only OKB + USDC, buy BEM on the Uniswap pool (wrap OKB → WOKB, exactOutput, 5% slippage).'
         : 'If Chris sends only OKB + USDC, buy BEM on that Uniswap pool (wrap OKB → WOKB, exactOutput BEM, 5% slippage). If he already has BEM, skip the swap amount.',
     },
-    leftoverOnFork: { okb: okb(okbLeft), bem: bemFmt(bemLeft), usdc: usdcFmt(usdcLeft) },
+    leftoverOnFork: { okb: okb(okbLeft), bem: bemFmt(bemLeft), usdc: usdcFmt(usdcLeft), [TEST_SYMBOL]: usdcFmt(testLeft) },
     escrow: state.escrow, processor: state.processor, site: state.site, testCampaign: state.testCampaign,
   };
   const reportPath = `${OUT}${MINIMAL ? 'dry-run-minimal-report' : 'dry-run-report'}.json`;
@@ -545,9 +596,12 @@ async function ensureBem(state, amount) {
   const bem = new Contract(await factory.bem(), ABIS.erc20, wallet);
   const have = await bem.balanceOf(deployer);
   if (have >= amount) return { already: have };
-  if (!DRY) throw new Error(`Deployer needs ${bemFmt(amount)} BEM, has ${bemFmt(have)}. Buy on Uniswap V3 BEM/WOKB before go.`);
   const { amountIn } = await quoteBem(amount - have);
   const maxIn = amountIn * 105n / 100n;
+  const okbBal = await provider.getBalance(deployer);
+  if (okbBal < maxIn) {
+    throw new Error(`Insufficient OKB to buy ${bemFmt(amount - have)} BEM: swap needs up to ${okb(maxIn)} OKB, deployer has ${okb(okbBal)}. Stopping. No extra spend.`);
+  }
   log(`buying ${bemFmt(amount - have)} BEM on Uniswap V3 (quote ${okb(amountIn)} WOKB, max ${okb(maxIn)})`);
   const r = await swapOkbForBem(state, amount - have, maxIn);
   log(`  swapped, spent ${okb(r.spent)} WOKB, BEM now ${bemFmt(await bem.balanceOf(deployer))}`);
@@ -569,6 +623,10 @@ async function main() {
   await run('check', stepCheck);
   if (STEP === 'all' || ['fund-fork', 'buy-bem', 'create-processor', 'deploy-escrow', 'configure', 'test-campaign', 'site'].includes(STEP)) {
     X.bem = X.bem || (await new Contract(X.factory, ABIS.factory, provider).bem());
+  }
+  if (!DRY) {
+    log('\n▶ live-preflight');
+    await stepLivePreflight(state);
   }
   if (DRY && (STEP === 'all' || STEP === 'fund-fork')) await run('fund-fork', stepFundFork);
   if (STEP === 'all' || STEP === 'buy-bem') {

@@ -1,0 +1,27 @@
+{
+  "chainId": 196,
+  "rpc": "https://rpc.xlayer.tech",
+  "escrow": "0xEe8dC96F860824135593f425a5a7F25240558B54",
+  "handles": "0xa5e23D04617fAB47B7Bb52a876b1b43a0E66734b",
+  "processorNumber": 473,
+  "transistors": "0xba69378C6fB94B95404D1b37f8c064a23c073dC2",
+  "circuits": "0x82a4E3c07FA0a95AACA99C2296986416dbE08f17",
+  "registry": "0xd6EFb7adCc9c83dC4924Ad56f6a8E4e969b9ADB6",
+  "opener": "0x536adD8F30f03b69f6fbF29d425A816A0dC50106",
+  "bem": "0x60e62Efa9405d6873C5deaBD4E6CC91c25363952",
+  "verifier": "0xD5127029161b534A0c177b139238f11959f0baCa",
+  "feeRecipient": "0x08e6e275803793ddF64e47206e1BcBF4a3995773",
+  "owner": "0x08e6e275803793ddF64e47206e1BcBF4a3995773",
+  "deployBlock": 77437757,
+  "createCpuTx": "0x3655dcb0a12685848c6fa1d37b84073d2487a039344b868f653febe2716f8b65",
+  "escrowTx": "0xa21eef8cd82909c59fb5e1604b0e100715cd3aee270e14552f245ae310775f81",
+  "tokens": {
+    "USDC": "0x74b7F16337b8972027F6196A17a631aC6dE26d22",
+    "USDT": "0x1E4a5963aBFD975d8c9021ce480b42188849D41d",
+    "USDT0": "0x779Ded0c9e1022225f8E0630b35a9b54bE713736"
+  },
+  "verifierUrl": "https://adpact-verifier.fly.dev",
+  "network": "X Layer mainnet",
+  "dryRun": false,
+  "note": "X Layer mainnet. Verifier: https://adpact-verifier.fly.dev"
+}
