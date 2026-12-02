@@ -2,6 +2,7 @@ import deploy from '@/demo/deploy.json'
 import * as demo from './demo'
 import { DEAL_TYPES, TERMS_TYPES, decodeReturn, decodeTuple, encodeFun, formatUnits, parseUnits, formatEther, addrEq, type AbiType } from './abi'
 import { rpc, injected, connectInjected, type Wallet, type Log, type Receipt, RpcError } from './rpc'
+import { getLogsPaged } from './logs'
 import { FN, EV, ERR, HANDLE_FN, HANDLE_EV } from './sel'
 
 export { formatUnits, parseUnits, formatEther, addrEq, injected }
@@ -106,7 +107,7 @@ export type DealEvent = { name: string; args: Record<string, unknown>; block: nu
 export async function dealEvents(id: number): Promise<DealEvent[]> {
   if (demo.isDemo()) return demo.demoEvents(id)
   const topic1 = '0x' + id.toString(16).padStart(64, '0')
-  const logs: Log[] = await rpc(rpcUrl, 'eth_getLogs', [{ address: cfg.escrow, topics: [null, topic1], fromBlock: '0x' + Number(cfg.deployBlock).toString(16), toBlock: 'latest' }])
+  const logs: Log[] = await getLogsPaged(rpc, rpcUrl, { address: cfg.escrow, topics: [null, topic1], fromBlock: Number(cfg.deployBlock) })
   const out: DealEvent[] = []
   for (const l of logs) {
     const name = topicName[l.topics[0].toLowerCase()]
@@ -208,7 +209,7 @@ const APP_STATUS = ['None', 'Pending', 'Approved', 'Declined'] as const
 export async function listApplications(campaignId?: number): Promise<Application[]> {
   if (demo.isDemo()) return (await demo.demoApplications(campaignId)).sort((a, b) => b.at - a.at)
   const topic1 = campaignId == null ? null : '0x' + campaignId.toString(16).padStart(64, '0')
-  const logs: Log[] = await rpc(rpcUrl, 'eth_getLogs', [{ address: cfg.escrow, topics: [EV.Applied, topic1], fromBlock: '0x' + Number(cfg.deployBlock).toString(16), toBlock: 'latest' }])
+  const logs: Log[] = await getLogsPaged(rpc, rpcUrl, { address: cfg.escrow, topics: [EV.Applied, topic1], fromBlock: Number(cfg.deployBlock) })
   const latest = new Map<string, Application>()
   for (const l of logs) {
     const cid = Number(BigInt(l.topics[1])), kol = topicAddr(l.topics[2])
@@ -262,7 +263,8 @@ export async function readLinkedHandle(address?: string): Promise<string> {
   if (demo.isDemo()) return demo.demoHandleOf(address)
   if (!cfg.handles) return ''
   const topic1 = '0x' + address.slice(2).toLowerCase().padStart(64, '0')
-  const logs: Log[] = await rpc(rpcUrl, 'eth_getLogs', [{ address: cfg.handles, topics: [HANDLE_EV.HandleLinked, topic1], fromBlock: '0x' + Number(cfg.deployBlock).toString(16), toBlock: 'latest' }])
+  const from = Number((cfg as { handlesDeployBlock?: number }).handlesDeployBlock ?? cfg.deployBlock)
+  const logs: Log[] = await getLogsPaged(rpc, rpcUrl, { address: cfg.handles, topics: [HANDLE_EV.HandleLinked, topic1], fromBlock: from })
   for (const l of logs.slice().reverse()) {
     const [handle] = decodeTuple(['string', 'uint64'], l.data) as [string, bigint]
     const raw = await call(cfg.handles, encodeFun(HANDLE_FN.linked, ['address', 'string'], [address, handle]))

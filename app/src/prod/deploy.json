@@ -23,5 +23,6 @@
   "verifierUrl": "https://adpact-verifier.fly.dev",
   "network": "X Layer mainnet",
   "dryRun": false,
-  "note": "X Layer mainnet. Verifier: https://adpact-verifier.fly.dev"
+  "note": "X Layer mainnet. Verifier: https://adpact-verifier.fly.dev",
+  "handlesDeployBlock": 77437754
 }
