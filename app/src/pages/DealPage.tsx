@@ -5,7 +5,7 @@ import {
   REFUND_REASON, SLOT_TTL, trancheAmount, CLAIM_GRACE, POST_GRACE, type Deal, type DealEvent, type VerifierResult,
 } from '@/lib/chain'
 import { useWallet } from '@/lib/wallet'
-import { Field, Loading, Schedule, StatusChip, slotState, useAction, useData } from '@/components/bits'
+import { LoadError, Field, Loading, Schedule, StatusChip, slotState, useAction, useData } from '@/components/bits'
 import { fmtDate, fmtDateTime, fmtSpan, short } from '@/lib/time'
 
 function describe(e: DealEvent, d: Deal): string {
@@ -24,19 +24,21 @@ function describe(e: DealEvent, d: Deal): string {
 
 export default function DealPage({ id }: { id: number }) {
   const w = useWallet()
-  const { data, error } = useData(async () => {
+  const { data, error, reload } = useData(async () => {
     const d = await readDeal(id)
-    const [events, now, bps] = await Promise.all([dealEvents(id), chainTime(), platformBps()])
-    return { d, events, now: Number(now), bps }
+    const [now, bps] = await Promise.all([chainTime(), platformBps()])
+    return { d, now: Number(now), bps }
   }, [id])
+  const evQ = useData(async () => dealEvents(id), [id])
   const [post, setPost] = useState('')
   const [proof, setProof] = useState('')
   const [check, setCheck] = useState<VerifierResult>()
   const act = useAction()
 
-  if (error) return <div className="wrap"><p className="alert" role="alert" style={{ marginTop: 40 }}>{error}</p></div>
+  if (error) return <LoadError error={error} onRetry={reload} />
   if (!data) return <Loading />
-  const { d, events, now, bps } = data
+  const { d, now, bps } = data
+  const events = evQ.data ?? []
   if (d.status === 'None') return <div className="wrap main-pad"><div className="empty" style={{ marginTop: 40 }}><h2>No deal {id}</h2><p><a href="#/deals">See all deals</a>.</p></div></div>
   const t = d.terms
   const s = slotState(d)

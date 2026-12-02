@@ -1,17 +1,17 @@
 import { useState } from 'react'
 import { addrEq, campaignTitle, chainTime, claimSlotTx, fmtAmount, isDemo, platformBps, readCampaign, revertReason, trancheAmount, SLOT_TTL } from '@/lib/chain'
 import { useWallet } from '@/lib/wallet'
-import { Field, Loading, slotState, useAction, useData } from '@/components/bits'
+import { LoadError, Field, Loading, slotState, useAction, useData } from '@/components/bits'
 import { LinkedHandleField, useXConnect } from '@/components/XConnect'
 import { fmtDate } from '@/lib/time'
 
 export default function ClaimPage({ id }: { id: number }) {
   const w = useWallet()
   const { handle: linked } = useXConnect()
-  const { data, error } = useData(async () => ({ c: await readCampaign(id), now: Number(await chainTime()), bps: await platformBps() }), [id])
+  const { data, error, reload } = useData(async () => ({ c: await readCampaign(id), now: Number(await chainTime()), bps: await platformBps() }), [id])
   const [touched, setTouched] = useState(false)
   const act = useAction()
-  if (error) return <div className="wrap"><p className="alert" role="alert" style={{ marginTop: 40 }}>{error}</p></div>
+  if (error) return <LoadError error={error} onRetry={reload} />
   if (!data) return <Loading />
   const { c, now, bps } = data
   if (!c) return <div className="wrap main-pad"><div className="empty" style={{ marginTop: 40 }}><h2>This claim link has no campaign</h2><p>Check the link with the project that sent it.</p></div></div>

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { addrEq, campaignTitle, chainTime, formatUnits, groupCampaigns, isDemo, listApplications, listDeals, platformBps, SLOT_TTL, type Deal } from '@/lib/chain'
 import { useWallet } from '@/lib/wallet'
-import { Check, Icon, Loading, StatusChip, slotState, useData } from '@/components/bits'
+import { Check, Icon, LoadError, Loading, StatusChip, slotState, useData } from '@/components/bits'
 import { LinkedHandleField } from '@/components/XConnect'
 import { fmtDate } from '@/lib/time'
 
@@ -14,10 +14,12 @@ export default function Dashboard() {
   // Follows the demo role switch until the user picks a view for that role.
   const tab = pick && pick.role === w.role ? pick.tab : w.role === 'creator' ? 'creator' : 'advertiser'
   const setTab = (t: 'advertiser' | 'creator') => setPick({ role: w.role, tab: t })
-  const { data, error } = useData(async () => ({ deals: await listDeals(), apps: await listApplications(), bps: await platformBps(), now: Number(await chainTime()) }), [])
-  if (error) return <div className="wrap"><p className="alert" role="alert" style={{ marginTop: 40 }}>{error}</p></div>
+  const { data, error, reload } = useData(async () => ({ deals: await listDeals(), bps: await platformBps(), now: Number(await chainTime()) }), [])
+  const appsQ = useData(async () => w.address ? listApplications() : [], [w.address])
+  if (error) return <LoadError error={error} onRetry={reload} />
   if (!data) return <Loading />
-  const { deals, apps, bps, now } = data
+  const { deals, bps, now } = data
+  const apps = appsQ.data ?? []
   const all = groupCampaigns(deals)
   const title = (cid: number) => { const c = all.find((x) => x.id === cid); return c ? campaignTitle(c) : `Campaign ${cid}` }
 
@@ -55,6 +57,12 @@ export default function Dashboard() {
         </div>
       </section>
       <div className="wrap main-pad">
+        {appsQ.error && (
+          <p className="alert" role="alert" style={{ marginBottom: 16 }}>
+            Applications could not be refreshed.{' '}
+            <button type="button" className="btn sm" onClick={appsQ.reload}>Retry</button>
+          </p>
+        )}
         {tab === 'advertiser' ? (
           <div className="stack lift">
             <div className="tiles">

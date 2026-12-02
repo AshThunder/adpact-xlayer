@@ -1,4 +1,5 @@
 /** JSON-RPC and EIP-1193 helpers. Reads go to a public URL; writes go through the injected wallet. */
+import { withFallback } from './rpcPool'
 export type Hex = `0x${string}`
 export type Log = { address: Hex; topics: Hex[]; data: Hex; blockNumber: Hex; transactionHash: Hex }
 export type Receipt = { status: Hex; transactionHash: Hex; logs: Log[]; blockNumber: Hex; gasUsed: Hex }
@@ -13,11 +14,23 @@ export class RpcError extends Error {
   }
 }
 
-export async function rpc(url: string, method: string, params: unknown[] = []): Promise<any> {
+export async function rpcOnce(url: string, method: string, params: unknown[] = []): Promise<any> {
   const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })
-  const j = await res.json()
+  const text = await res.text()
+  let j: any
+  try { j = JSON.parse(text) }
+  catch {
+    const msg = text.slice(0, 120) || res.statusText || 'RPC error'
+    throw new RpcError(msg, { code: res.status })
+  }
   if (j.error) throw new RpcError(j.error.message || 'RPC error', { data: j.error.data, code: j.error.code })
+  if (!res.ok) throw new RpcError(j.message || res.statusText || 'RPC error', { code: res.status })
   return j.result
+}
+
+/** Reads try the preferred URL, then official X Layer fallbacks, with backoff on rate limits. */
+export async function rpc(url: string, method: string, params: unknown[] = []): Promise<any> {
+  return withFallback(url, (u) => rpcOnce(u, method, params))
 }
 
 export const hexNum = (n: bigint | number) => ('0x' + BigInt(n).toString(16)) as Hex

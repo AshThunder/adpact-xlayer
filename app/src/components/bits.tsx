@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { onDemoChange, isDemo, fmtAmount, trancheAmount, type Deal, type Status } from '@/lib/chain'
+import { userFacingActionError, userFacingLoadError } from '@/lib/rpcPool'
 import { fmtDate } from '@/lib/time'
 
 export const Check = () => (
@@ -35,11 +36,22 @@ export function Icon({ name, label }: { name: keyof typeof P | string; label?: s
   )
 }
 
+export function LoadError({ error, onRetry }: { error: string; onRetry: () => void }) {
+  return (
+    <div className="wrap">
+      <div className="alert" role="alert" style={{ marginTop: 40 }}>
+        <p style={{ margin: 0 }}>{error}</p>
+        <button type="button" className="btn sm" onClick={onRetry} style={{ marginTop: 12 }}>Retry</button>
+      </div>
+    </div>
+  )
+}
+
 /** Re-runs `fn` on mount, on demand, and whenever the demo state changes. */
 export function useData<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T>()
   const [error, setError] = useState<string>()
-  const load = useCallback(() => { fn().then((d) => { setData(d); setError(undefined) }).catch((e) => setError(String(e?.message || e))) }, deps) // eslint-disable-line
+  const load = useCallback(() => { fn().then((d) => { setData(d); setError(undefined) }).catch((e) => setError(userFacingLoadError(e))) }, deps) // eslint-disable-line
   useEffect(() => { load(); return isDemo() ? onDemoChange(load) : undefined }, [load])
   return { data, error, reload: load }
 }
@@ -50,7 +62,7 @@ export function useAction() {
   const [error, setError] = useState<string>()
   const run = useCallback(async (label: string, f: () => Promise<unknown>) => {
     setBusy(label); setError(undefined)
-    try { return await f() } catch (e: any) { setError(String(e?.message || e)) } finally { setBusy(undefined) }
+    try { return await f() } catch (e: any) { setError(userFacingActionError(e)) } finally { setBusy(undefined) }
   }, [])
   return { busy, error, setError, run }
 }

@@ -1,14 +1,14 @@
 import { addrEq, campaignTitle, chainTime, fmtAmount, groupCampaigns, isDemo, listDeals, platformBps, trancheAmount, CLAIM_GRACE, SLOT_TTL, type Deal } from '@/lib/chain'
 import { useWallet } from '@/lib/wallet'
-import { Loading, StatusChip, slotState, useData } from '@/components/bits'
+import { LoadError, Loading, StatusChip, slotState, useData } from '@/components/bits'
 import { fmtDate, fmtSpan } from '@/lib/time'
 
 type Task = { d: Deal; cls: string; title: string; note: string; cta: string }
 
 export default function Inbox() {
   const w = useWallet()
-  const { data, error } = useData(async () => ({ deals: await listDeals(), now: Number(await chainTime()), bps: await platformBps() }), [])
-  if (error) return <div className="wrap"><p className="alert" role="alert" style={{ marginTop: 40 }}>{error}</p></div>
+  const { data, error, reload } = useData(async () => ({ deals: await listDeals(), now: Number(await chainTime()), bps: await platformBps() }), [])
+  if (error) return <LoadError error={error} onRetry={reload} />
   if (!data) return <Loading />
   const { deals, now, bps } = data
   const mine = deals.filter((d) => addrEq(d.terms.kol, w.address) || (d.status !== 'Funded' && d.terms.kol && addrEq(d.terms.kol, w.address)))

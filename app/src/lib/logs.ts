@@ -1,18 +1,18 @@
 /** Page eth_getLogs in inclusive windows of at most LOG_BLOCK_SPAN blocks.
  *  X Layer public RPCs reject a range greater than 100. */
-export const LOG_BLOCK_SPAN = 100
-export const LOG_CONCURRENCY = 3
 
-const hexNum = (n: number) => '0x' + BigInt(n).toString(16)
-export type Log = { address: `0x${string}`; topics: `0x${string}`[]; data: `0x${string}`; blockNumber: `0x${string}`; transactionHash: `0x${string}` }
-
-
-const RATE_RE = /rate limit|too many requests|429|limit exceeded|call rate/i
-
+const RATE_RE = /rate limit|too many requests|429|limit exceeded|call rate|over rate/i
 export function isRateLimit(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err)
   return RATE_RE.test(msg)
 }
+
+export const LOG_BLOCK_SPAN = 100
+export const LOG_CONCURRENCY = 2
+
+const hexNum = (n: number) => '0x' + BigInt(n).toString(16)
+export type Log = { address: `0x${string}`; topics: `0x${string}`[]; data: `0x${string}`; blockNumber: `0x${string}`; transactionHash: `0x${string}` }
+
 
 export async function rpcRetry<T>(fn: () => Promise<T>, tries = 6, baseMs = 400): Promise<T> {
   let last: unknown

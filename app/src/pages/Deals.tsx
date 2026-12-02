@@ -1,11 +1,11 @@
 import { addrEq, campaignTitle, fmtAmount, groupCampaigns, isDemo, listDeals } from '@/lib/chain'
 import { useWallet } from '@/lib/wallet'
-import { Icon, Loading, StatusChip, slotState, useData } from '@/components/bits'
+import { LoadError, Icon, Loading, StatusChip, slotState, useData } from '@/components/bits'
 
 export default function Deals() {
   const w = useWallet()
-  const { data, error } = useData(listDeals, [])
-  if (error) return <div className="wrap"><p className="alert" role="alert" style={{ marginTop: 40 }}>{error}</p></div>
+  const { data, error, reload } = useData(listDeals, [])
+  if (error) return <LoadError error={error} onRetry={reload} />
   if (!data) return <Loading />
   const campaigns = groupCampaigns(data)
   const mine = (f: string) => addrEq(f, w.address)

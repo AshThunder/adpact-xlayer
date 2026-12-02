@@ -1,20 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { addrEq, applyTx, approveApplicationTx, campaignTitle, claimLink, declineApplicationTx, fmtAmount, isDemo, listApplications, readCampaign, reopenLapsedTx, revertReason, revokeClaimTx, chainTime, SLOT_TTL, platformBps, type Application } from '@/lib/chain'
 import { useWallet } from '@/lib/wallet'
-import { Check, Field, Loading, StatusChip, slotState, useAction, useData, Schedule } from '@/components/bits'
+import { Check, Field, LoadError, Loading, StatusChip, slotState, useAction, useData, Schedule } from '@/components/bits'
 import { LinkedHandleField, useXConnect } from '@/components/XConnect'
 import { fmtDate, fmtSpan } from '@/lib/time'
 
 export default function CampaignPage({ id, focusApply }: { id: number; focusApply?: boolean }) {
   const w = useWallet()
-  const { data, error } = useData(async () => ({ c: await readCampaign(id), now: Number(await chainTime()), bps: await platformBps(), apps: await listApplications(id) }), [id])
+  const { data, error, reload } = useData(async () => ({ c: await readCampaign(id), now: Number(await chainTime()), bps: await platformBps() }), [id])
+  const appsQ = useData(async () => listApplications(id), [id])
   const act = useAction()
   const [copied, setCopied] = useState(false)
   const applyRef = useRef<HTMLDivElement>(null)
   useEffect(() => { if (focusApply && data) applyRef.current?.scrollIntoView({ block: 'start' }) }, [focusApply, data])
-  if (error) return <div className="wrap"><p className="alert" role="alert" style={{ marginTop: 40 }}>{error}</p></div>
+  if (error) return <LoadError error={error} onRetry={reload} />
   if (!data) return <Loading />
-  const { c, now, bps, apps } = data
+  const { c, now, bps } = data
+  const apps = appsQ.data ?? []
   if (!c) return <div className="wrap main-pad"><div className="empty" style={{ marginTop: 40 }}><h2>No campaign {id}</h2><p>It may not exist yet. <a href="#/deals">See all deals</a>.</p></div></div>
   const mine = addrEq(w.address, c.funder)
   const counts = c.deals.reduce((m, d) => ({ ...m, [slotState(d)]: (m[slotState(d)] || 0) + 1 }), {} as Record<string, number>)
@@ -46,6 +48,12 @@ export default function CampaignPage({ id, focusApply }: { id: number; focusAppl
         </div>
       </section>
       <div className="wrap main-pad">
+        {appsQ.error && (
+          <p className="alert" role="alert" style={{ marginBottom: 16 }}>
+            Applications could not be refreshed.{' '}
+            <button type="button" className="btn sm" onClick={appsQ.reload}>Retry</button>
+          </p>
+        )}
         <div className="grid2 lift">
           <div className="card">
             <h2>Slots</h2>

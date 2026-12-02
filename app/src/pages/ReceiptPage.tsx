@@ -1,14 +1,14 @@
 import { circuitName, dealEvents, fmtAmount, platformBps, readDeal, readReceipt, REFUND_REASON, trancheAmount } from '@/lib/chain'
-import { Loading, useData } from '@/components/bits'
+import { LoadError, Loading, useData } from '@/components/bits'
 import { fmtDateTime, short } from '@/lib/time'
 
 export default function ReceiptPage({ id }: { id: number }) {
-  const { data, error } = useData(async () => {
+  const { data, error, reload } = useData(async () => {
     const d = await readDeal(id)
     const [raw, events, bps] = await Promise.all([readReceipt(d.container), dealEvents(id), platformBps()])
     return { d, raw, events, bps }
   }, [id])
-  if (error) return <div className="wrap"><p className="alert" role="alert" style={{ marginTop: 40 }}>{error}</p></div>
+  if (error) return <LoadError error={error} onRetry={reload} />
   if (!data) return <Loading />
   const { d, raw, events, bps } = data
   const t = d.terms
