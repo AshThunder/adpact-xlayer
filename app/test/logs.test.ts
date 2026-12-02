@@ -83,3 +83,16 @@ test('logCacheKey is stable for the same address and topics', () => {
     logCacheKey('0xee8dc96f860824135593f425a5a7f25240558b54', ['0xAB', null]),
   )
 })
+
+test('getLogsPaged retries rate-limited chunks and then returns', async () => {
+  clearLogCache()
+  let fails = 2
+  const rpc = async (_url: string, method: string, params: unknown[] = []) => {
+    if (method === 'eth_blockNumber') return '0x64' // 100
+    if (fails > 0) { fails--; throw new Error('over rate limit') }
+    return [{ blockNumber: '0x64', transactionHash: '0x' + '11'.repeat(32) }]
+  }
+  const logs = await getLogsPaged(rpc, 'http://x', { address: '0xabc', topics: [null], fromBlock: 1 }, { span: 100, concurrency: 1 })
+  assert.equal(fails, 0)
+  assert.equal(logs.length, 1)
+})

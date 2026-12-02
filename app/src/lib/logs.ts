@@ -1,10 +1,33 @@
 /** Page eth_getLogs in inclusive windows of at most LOG_BLOCK_SPAN blocks.
  *  X Layer public RPCs reject a range greater than 100. */
 export const LOG_BLOCK_SPAN = 100
-export const LOG_CONCURRENCY = 6
+export const LOG_CONCURRENCY = 3
 
 const hexNum = (n: number) => '0x' + BigInt(n).toString(16)
 export type Log = { address: `0x${string}`; topics: `0x${string}`[]; data: `0x${string}`; blockNumber: `0x${string}`; transactionHash: `0x${string}` }
+
+
+const RATE_RE = /rate limit|too many requests|429|limit exceeded|call rate/i
+
+export function isRateLimit(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err)
+  return RATE_RE.test(msg)
+}
+
+export async function rpcRetry<T>(fn: () => Promise<T>, tries = 6, baseMs = 400): Promise<T> {
+  let last: unknown
+  for (let i = 0; i < tries; i++) {
+    try { return await fn() }
+    catch (e) {
+      if (!isRateLimit(e)) throw e
+      last = e
+      if (i === tries - 1) break
+      await new Promise((ok) => setTimeout(ok, baseMs * 2 ** i))
+    }
+  }
+  throw last
+}
+
 
 export type LogRange = { from: number; to: number }
 
@@ -59,7 +82,7 @@ export async function getLogsPaged(
   const span = opts.span ?? LOG_BLOCK_SPAN
   const concurrency = opts.concurrency ?? LOG_CONCURRENCY
   const latestHex = filter.toBlock == null || filter.toBlock === 'latest'
-    ? await rpc(url, 'eth_blockNumber', [])
+    ? await rpcRetry(() => rpc(url, 'eth_blockNumber', []))
     : hexNum(filter.toBlock)
   const latest = Number(BigInt(latestHex))
   const start = filter.fromBlock
@@ -72,12 +95,12 @@ export async function getLogsPaged(
   const ranges = logRanges(scanFrom, latest, span)
   const parts = await mapPool(ranges, concurrency, (r) => {
     if (rangeSize(r) > span) throw new Error(`log range ${r.from}-${r.to} exceeds ${span}`)
-    return rpc(url, 'eth_getLogs', [{
+    return rpcRetry(() => rpc(url, 'eth_getLogs', [{
       address: filter.address,
       topics: filter.topics,
       fromBlock: hexNum(r.from),
       toBlock: hexNum(r.to),
-    }]) as Promise<Log[]>
+    }])) as Promise<Log[]>
   })
   const logs = prior.concat(parts.flat())
   cache.set(key, { scannedTo: latest, fromBlock: start, logs })
