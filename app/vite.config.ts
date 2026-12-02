@@ -7,9 +7,10 @@ const localA = path.resolve(__dirname, 'src/generated/deploy.local.json')
 const localB = path.resolve(__dirname, 'src/generated/deploy.json')
 const prod = path.resolve(__dirname, 'src/prod/deploy.json')
 const demo = path.resolve(__dirname, 'src/demo/deploy.json')
-const local = fs.existsSync(localA) ? localA : fs.existsSync(localB) ? localB : fs.existsSync(prod) ? prod : ''
-const useDemo = process.env.VITE_DEMO !== '0' || !local
-const deployFile = useDemo || !local ? demo : local
+const generated = fs.existsSync(localA) ? localA : fs.existsSync(localB) ? localB : ''
+const useDemo = process.env.VITE_DEMO !== '0'
+// Production builds must use the committed mainnet file, not a leftover local/fork deploy.json.
+const deployFile = useDemo ? demo : fs.existsSync(prod) ? prod : generated || demo
 
 export default defineConfig({
   base: './',
