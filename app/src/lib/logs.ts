@@ -4,7 +4,7 @@ export const LOG_BLOCK_SPAN = 100
 export const LOG_CONCURRENCY = 6
 
 const hexNum = (n: number) => '0x' + BigInt(n).toString(16)
-export type Log = { address?: string; topics?: string[]; data?: string; blockNumber: string; transactionHash: string }
+export type Log = { address: `0x${string}`; topics: `0x${string}`[]; data: `0x${string}`; blockNumber: `0x${string}`; transactionHash: `0x${string}` }
 
 export type LogRange = { from: number; to: number }
 
