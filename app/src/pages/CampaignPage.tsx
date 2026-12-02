@@ -1,23 +1,31 @@
-import { useState } from 'react'
-import { addrEq, campaignTitle, claimLink, fmtAmount, isDemo, readCampaign, reopenLapsedTx, revertReason, revokeClaimTx, chainTime, SLOT_TTL, platformBps } from '@/lib/chain'
+import { useEffect, useRef, useState } from 'react'
+import { addrEq, applyTx, approveApplicationTx, campaignTitle, claimLink, declineApplicationTx, fmtAmount, isDemo, listApplications, readCampaign, reopenLapsedTx, revertReason, revokeClaimTx, chainTime, SLOT_TTL, platformBps, type Application } from '@/lib/chain'
 import { useWallet } from '@/lib/wallet'
-import { Loading, StatusChip, slotState, useAction, useData, Schedule } from '@/components/bits'
+import { Check, Field, Loading, StatusChip, slotState, useAction, useData, Schedule } from '@/components/bits'
 import { fmtDate, fmtSpan } from '@/lib/time'
 
-export default function CampaignPage({ id }: { id: number }) {
+export default function CampaignPage({ id, focusApply }: { id: number; focusApply?: boolean }) {
   const w = useWallet()
-  const { data, error } = useData(async () => ({ c: await readCampaign(id), now: Number(await chainTime()), bps: await platformBps() }), [id])
+  const { data, error } = useData(async () => ({ c: await readCampaign(id), now: Number(await chainTime()), bps: await platformBps(), apps: await listApplications(id) }), [id])
   const act = useAction()
   const [copied, setCopied] = useState(false)
+  const applyRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (focusApply && data) applyRef.current?.scrollIntoView({ block: 'start' }) }, [focusApply, data])
   if (error) return <div className="wrap"><p className="alert" role="alert" style={{ marginTop: 40 }}>{error}</p></div>
   if (!data) return <Loading />
-  const { c, now, bps } = data
+  const { c, now, bps, apps } = data
   if (!c) return <div className="wrap main-pad"><div className="empty" style={{ marginTop: 40 }}><h2>No campaign {id}</h2><p>It may not exist yet. <a href="#/deals">See all deals</a>.</p></div></div>
   const mine = addrEq(w.address, c.funder)
   const counts = c.deals.reduce((m, d) => ({ ...m, [slotState(d)]: (m[slotState(d)] || 0) + 1 }), {} as Record<string, number>)
   const released = c.deals.reduce((s, d) => s + d.released, 0n)
   const link = claimLink(id)
   const t = c.terms
+  const free = c.deals.find((d) => slotState(d) === 'open' || (slotState(d) === 'claimed' && d.open && Number(d.claimedAt) + SLOT_TTL < now))
+  const pending = apps.filter((a) => a.status === 'Pending')
+  const decided = apps.filter((a) => a.status !== 'Pending')
+  const myApp = apps.find((a) => addrEq(a.kol, w.address))
+  const holding = c.deals.find((d) => addrEq(d.terms.kol, w.address))
+  const closed = now > Number(t.postBy)
 
   return (
     <>
@@ -30,6 +38,7 @@ export default function CampaignPage({ id }: { id: number }) {
             <div><strong>{fmtAmount(c.token, c.total)}</strong>Locked in {c.deals.length} containers</div>
             <div><strong>{c.deals.length - (counts.open || 0)} / {c.deals.length}</strong>Slots taken</div>
             <div><strong>{fmtAmount(c.token, released)}</strong>Released</div>
+            <div><strong>{pending.length}</strong><a href={`#/campaign/${id}`} onClick={(e) => { e.preventDefault(); document.getElementById('applications')?.scrollIntoView({ block: 'start' }) }}>Applications pending</a></div>
           </div>
         
           </div>
@@ -39,7 +48,7 @@ export default function CampaignPage({ id }: { id: number }) {
         <div className="grid2 lift">
           <div className="card">
             <h2>Slots</h2>
-            <p className="sub">One deal per creator. Open slots are taken through the claim link.</p>
+            <p className="sub">One deal per creator. Creators apply for open slots, or take one through the share link.</p>
             <div className="slots">
               {c.deals.map((d, i) => {
                 const s = slotState(d)
@@ -71,9 +80,10 @@ export default function CampaignPage({ id }: { id: number }) {
             {act.error && <p className="alert" role="alert" style={{ marginTop: 16 }}>{act.error}</p>}
           </div>
           <div className="side">
+            {!mine && <ApplyCard id={id} app={myApp} holding={holding?.id} closed={closed} full={!free} innerRef={applyRef} />}
             <div className="card yel">
-              <h2>Claim link</h2>
-              <p className="sub">Creators connect a wallet, enter their X handle and take one open slot. One per wallet and per handle. A claim with no accepted post in 72h reopens.</p>
+              <h2>Share link</h2>
+              <p className="sub">{mine ? 'Optional. Anyone with the link can take an open slot right away, without your approval.' : 'Or skip the application: the share link lets you take an open slot right away.'} One per wallet and per handle; a claim with no accepted post in 72h reopens.</p>
               <div className="linkbox">
                 <code>{link}</code>
                 <button type="button" className="btn k" onClick={() => { navigator.clipboard?.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600) }).catch(() => {}) }}>{copied ? 'Copied' : 'Copy link'}</button>
@@ -96,7 +106,65 @@ export default function CampaignPage({ id }: { id: number }) {
             {isDemo() && !mine && <p className="hint">You are viewing as the creator. Switch to Project in the demo bar to manage slots.</p>}
           </div>
         </div>
+          <div className="card" id="applications" style={{ marginTop: 24, scrollMarginTop: 96 }}>
+            <h2>Applications</h2>
+            <p className="sub">{mine ? 'Creators who asked for a slot. Approving binds them to the next open slot; they then have 72 hours to post.' : 'Creators who applied to this campaign.'}</p>
+            {apps.length === 0 && <p className="hint" style={{ marginTop: 16 }}>No applications yet.</p>}
+            <div className="apps">
+              {pending.map((a) => (
+                <div key={a.kol} className="app">
+                  <div>
+                    <p className="h">@{a.handle} <span className="chipx claimed">Pending</span></p>
+                    {a.pitch && <p className="pitch">{a.pitch}</p>}
+                  </div>
+                  {mine && (
+                    <div className="actions">
+                      <button type="button" className="btn k sm" disabled={!!act.busy || !free || closed} onClick={() => act.run('ok' + a.kol, async () => { try { await approveApplicationTx(w.wallet!, free!.id, a.kol) } catch (e) { throw new Error(revertReason(e)) } })}><Check />{act.busy === 'ok' + a.kol ? 'Approving…' : free ? `Approve into deal ${free.id}` : 'No open slot'}</button>
+                      <button type="button" className="btn o sm" disabled={!!act.busy} onClick={() => act.run('no' + a.kol, async () => { try { await declineApplicationTx(w.wallet!, id, a.kol) } catch (e) { throw new Error(revertReason(e)) } })}>Decline</button>
+                    </div>
+                  )}
+                </div>
+              ))}
+              {decided.map((a: Application) => (
+                <div key={a.kol} className="app quiet">
+                  <p className="h">@{a.handle} <span className={`chipx ${a.status === 'Approved' ? 'paid' : 'refunded'}`}>{a.status === 'Approved' && <Check />}{a.status}{a.dealId ? ` · deal ${a.dealId}` : ''}</span></p>
+                </div>
+              ))}
+            </div>
+            {act.error && <p className="alert" role="alert" style={{ marginTop: 16 }}>{act.error}</p>}
+          </div>
       </div>
     </>
+  )
+}
+
+function ApplyCard({ id, app, holding, closed, full, innerRef }: { id: number; app?: Application; holding?: number; closed: boolean; full: boolean; innerRef: React.RefObject<HTMLDivElement | null> }) {
+  const w = useWallet()
+  const act = useAction()
+  const [handle, setHandle] = useState('')
+  const [pitch, setPitch] = useState('')
+  const h = handle.trim().replace(/^@/, '').toLowerCase()
+  const bad = h && !/^[a-z0-9_]{1,15}$/.test(h) ? 'X handles are 1 to 15 letters, numbers or _.' : undefined
+  const body = holding ? <p className="sub">You hold deal {holding} in this campaign. <a href={`#/d/${holding}`}>Open it</a> to submit your post.</p>
+    : app?.status === 'Pending' ? <p className="sub"><span className="chipx claimed">Pending</span> You applied as @{app.handle}. The project approves or declines; approval gives you 72 hours to post.</p>
+    : app?.status === 'Declined' ? <p className="sub">The project declined @{app.handle} for this campaign.</p>
+    : closed ? <p className="sub">The posting deadline has passed.</p>
+    : (
+      <form onSubmit={(e) => { e.preventDefault(); if (!h || bad) return; void act.run('apply', async () => { if (!w.wallet) { await w.connect(); return } try { await applyTx(w.wallet, id, h, pitch.trim()) } catch (e) { throw new Error(revertReason(e)) } }) }} noValidate>
+        <p className="sub">Send the project your X handle and a short note. No money moves until a post is verified.{full ? ' All slots are taken right now; you can still apply in case one reopens.' : ''}</p>
+        <div className="fields" style={{ marginTop: 16 }}>
+          <Field label="Your X handle" id="ah" error={bad}><input id="ah" name="handle" className="inp mono" autoComplete="off" spellCheck={false} value={handle} maxLength={16} onChange={(e) => setHandle(e.target.value)} placeholder="@yourhandle…" /></Field>
+          <Field label="Why you (optional)" id="ap" hint={`${pitch.length}/280`}><textarea id="ap" name="pitch" className="inp" rows={3} maxLength={280} value={pitch} onChange={(e) => setPitch(e.target.value)} placeholder="Who follows you, what you post about…" /></Field>
+        </div>
+        <button type="submit" className="btn y full" style={{ marginTop: 16 }} disabled={!!act.busy || !h || !!bad}>{act.busy ? 'Applying…' : !w.wallet ? 'Connect wallet to apply' : 'Apply for a slot'}</button>
+        {act.error && <p className="alert" role="alert" style={{ marginTop: 12 }}>{act.error}</p>}
+      </form>
+    )
+  return (
+    <div className="card" ref={innerRef} id="apply" style={{ scrollMarginTop: 24 }}>
+      <h2>Apply to this campaign</h2>
+      {body}
+      {isDemo() && w.role !== 'creator' && <p className="hint">You are viewing as the project. Switch to Creator in the demo bar to apply.</p>}
+    </div>
   )
 }

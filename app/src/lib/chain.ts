@@ -110,7 +110,7 @@ export async function dealEvents(id: number): Promise<DealEvent[]> {
   const out: DealEvent[] = []
   for (const l of logs) {
     const name = topicName[l.topics[0].toLowerCase()]
-    if (!name) continue
+    if (!name || name === 'Applied' || name === 'ApplicationDecided') continue // keyed by campaign, not deal
     const block = await rpc(rpcUrl, 'eth_getBlockByNumber', [l.blockNumber, false])
     out.push({ name, args: decodeEvent(name, l), block: Number(l.blockNumber), tx: l.transactionHash, time: block?.timestamp ? Number(block.timestamp) : undefined })
   }
@@ -201,6 +201,34 @@ export const refundOnFailTx = (w: Wallet, dealId: number, checkedAt: string | bi
 export const refundTimeoutTx = (w: Wallet, dealId: number) =>
   demo.isDemo() ? demo.demoRefundTimeout(dealId) : tx(w, FN.refundTimeout, ['uint256'], [BigInt(dealId)])
 
+export type AppStatus = 'Pending' | 'Approved' | 'Declined'
+export type Application = { campaignId: number; kol: string; handle: string; pitch: string; status: AppStatus; at: number; dealId: number }
+const APP_STATUS = ['None', 'Pending', 'Approved', 'Declined'] as const
+/** Applications for one campaign (or all), newest first. Status comes from contract storage; the pitch from the Applied event. */
+export async function listApplications(campaignId?: number): Promise<Application[]> {
+  if (demo.isDemo()) return (await demo.demoApplications(campaignId)).sort((a, b) => b.at - a.at)
+  const topic1 = campaignId == null ? null : '0x' + campaignId.toString(16).padStart(64, '0')
+  const logs: Log[] = await rpc(rpcUrl, 'eth_getLogs', [{ address: cfg.escrow, topics: [EV.Applied, topic1], fromBlock: '0x' + Number(cfg.deployBlock).toString(16), toBlock: 'latest' }])
+  const latest = new Map<string, Application>()
+  for (const l of logs) {
+    const cid = Number(BigInt(l.topics[1])), kol = topicAddr(l.topics[2])
+    const [handle, pitch] = decodeTuple(['string', 'string'], l.data) as [string, string]
+    latest.set(`${cid}:${kol}`, { campaignId: cid, kol, handle, pitch, status: 'Pending', at: Number(l.blockNumber), dealId: 0 })
+  }
+  const out = await Promise.all([...latest.values()].map(async (a) => {
+    const [st, at] = decodeTuple(['uint8', 'uint64', 'string'], await call(cfg.escrow, encodeFun(FN.applications, ['uint256', 'address'], [BigInt(a.campaignId), a.kol]))) as [bigint, bigint]
+    const s = APP_STATUS[Number(st)]
+    return { ...a, status: (s === 'None' ? 'Pending' : s) as AppStatus, at: Number(at) }
+  }))
+  return out.sort((a, b) => b.at - a.at)
+}
+export const applyTx = (w: Wallet, campaignId: number, handle: string, pitch: string) =>
+  demo.isDemo() ? demo.demoApply(w, campaignId, handle, pitch) : tx(w, FN.applyToCampaign, ['uint256', 'string', 'string'], [BigInt(campaignId), handle, pitch])
+export const approveApplicationTx = (w: Wallet, dealId: number, kol: string) =>
+  demo.isDemo() ? demo.demoApprove(w, dealId, kol) : tx(w, FN.approveApplication, ['uint256', 'address'], [BigInt(dealId), kol])
+export const declineApplicationTx = (w: Wallet, campaignId: number, kol: string) =>
+  demo.isDemo() ? demo.demoDecline(w, campaignId, kol) : tx(w, FN.declineApplication, ['uint256', 'address'], [BigInt(campaignId), kol])
+
 export type ProofKind = 'post' | 'tranche' | 'check'
 export type Proof = { dealId: string; postId?: string; verdict: 'post-ok' | 'tranche-ok' | 'fail'; index?: number; checkedAt: string; signature: string }
 export function parseProof(raw: string, dealId: number): Proof {
@@ -237,6 +265,7 @@ const FRIENDLY: Record<string, string> = {
   TooEarly: 'Too early for that yet.',
   TooLate: 'Too late: the deadline for that has passed.',
   BadStatus: 'The deal is not in the right state for that.',
+  AlreadyApplied: 'This wallet already applied to this campaign.',
 }
 export function revertReason(e: any): string {
   const data: string | undefined = e?.data ?? e?.info?.error?.data ?? e?.error?.data ?? e?.error?.error?.data

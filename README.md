@@ -11,11 +11,12 @@ AdPact started as Chris Gold's GenLayer project ([AshThunder/adpact](https://git
 
 ## The flow
 
-1. **Campaign chat** (`#/new`). The project types a campaign as one sentence, for example "$500 for 5 creators over a month, must contain #TapeOut and web3.okx.com/xlayer". A server-side function (`api/parse.mjs`) turns it into a draft with Gemini; if the model is unavailable or rate-limited, a regex parser does it instead. Every field is validated and shown for editing. Nothing is funded until the project confirms.
+1. **Create a campaign** (`#/new`). A step-by-step form: name, budget, timing and payout, post rules, review. Optionally, "Describe it instead": type the campaign as one sentence, for example "$500 for 5 creators over a month, must contain #TapeOut and web3.okx.com/xlayer", and a server-side function (`api/parse.mjs`) fills the form with Gemini (a regex parser if the model is unavailable). Every field is validated. Nothing is funded until the project confirms on the review step.
 2. **One deal per slot.** A campaign of N creators is N deals, each with its own TapeOut circuit and container. The setup fee for every slot is shown and paid up front.
-3. **Claim link** (`#/c/<campaign>`). Slots can be pre-assigned to a handle or left open. A creator connects a wallet, enters an X handle and takes one open slot: one slot per wallet and per handle per campaign. A claim with no accepted post within 72 hours lapses and the slot reopens. The project can revoke a claim that has no post yet.
-4. **Post and verify.** The creator posts and submits the link. The verifier signs only if the post's author is the claimed handle and the terms are met on both sources.
-5. **Payout.** On the payout date the verifier rechecks the post live and signs; `claimTranche` releases the money, less 2.5%. A JSON receipt is written into the deal's container.
+3. **Apply and approve** (`#/deals`, `#/campaign/<id>`). A creator applies to a campaign with their X handle and a short pitch (`applyToCampaign`). The project approves them into an open slot (`approveApplication`, same binding and 72-hour post window as a claim) or declines (`declineApplication`; a declined wallet cannot reapply). No money moves until a post is verified.
+4. **Share link, optional** (`#/c/<campaign>`). Slots can be pre-assigned to a handle or left open. A creator connects a wallet, enters an X handle and takes one open slot: one slot per wallet and per handle per campaign. A claim with no accepted post within 72 hours lapses and the slot reopens. The project can revoke a claim that has no post yet.
+5. **Post and verify.** The creator posts and submits the link. The verifier signs only if the post's author is the claimed handle and the terms are met on both sources.
+6. **Payout.** On the payout date the verifier rechecks the post live and signs; `claimTranche` releases the money, less 2.5%. A JSON receipt is written into the deal's container.
 
 **Optional: pay in stages.** A deal can split its payout into up to three dated stages. The default is AdPact's 30 / 70 split: 30% once the posting window closes, 70% at the end. A 50/30/20 split pays at evenly spaced dates. Each stage needs its own fresh recheck. A failed recheck, or a stage left unclaimed for 3 days after its date, refunds the unreleased amount with no fee; stages already paid stay paid.
 
@@ -56,6 +57,7 @@ node scripts/fork-setup.mjs          # processor, escrow, NAND stock, test balan
 node scripts/sync-app.mjs            # ABI + public addresses into app/ and verifier/
 node scripts/gen-selectors.mjs       # function, event and error selectors -> app/src/lib/sel.ts
 node scripts/e2e.mjs                 # one campaign end to end with a real public post
+node scripts/e2e-apply.mjs           # apply -> approve -> verified post -> payout; decline; share link still works
 (cd verifier && npm test && npm start)
 node --test api/parse.test.mjs
 (cd app && npm test && VITE_DEMO=0 npm run build && npm run preview)
@@ -65,10 +67,10 @@ The verifier key is generated into `.fork/verifier.key` (mode 600) and is never 
 
 ## Layout
 
-- `contracts/`: `DealEscrow.sol` (Foundry). Campaigns, open slots and claims, dated payouts, EIP-712 attestations (domain `AdPact`, version `1`), timeouts, a setup fee per slot plus a 2.5% platform fee on payouts only, pause (refunds still work). 28 fork tests.
+- `contracts/`: `DealEscrow.sol` (Foundry). Campaigns, open slots and claims, dated payouts, EIP-712 attestations (domain `AdPact`, version `1`), timeouts, a setup fee per slot plus a 2.5% platform fee on payouts only, pause (refunds still work), applications with approve / decline. 34 fork tests. Built with `optimizer_runs = 1` to stay under the 24 KB contract size limit.
 - `verifier/`: Node service that checks a post on X syndication and FxTwitter and signs. `/attest?kind=post|tranche|check`: `post` accepts a new post, `tranche` rechecks it live before a payout, `check` signs a refund if the post is gone. 13 tests. Ready to host but not deployed.
 - `api/`: the campaign chat function and its tests.
-- `app/`: static Vite + React UI in the AdPact visual system (cream canvas, ink, Fin orange `#FF5600`, Inter). Landing, How it works, marketplace, campaign chat, claim links, deals, receipts. OKX Wallet or any EIP-1193 wallet on a live deploy; demo mode on the public site.
+- `app/`: static Vite + React UI in the AdPact visual system (cream canvas, ink, Fin orange `#FF5600`, Inter). Landing, How it works, Built on X Layer, marketplace with Apply, step-by-step campaign form (chat optional), dashboard for advertisers and creators, share links, deals, receipts. OKX Wallet or any EIP-1193 wallet on a live deploy; demo mode on the public site.
 - `scripts/`: fork deploy, end-to-end run, selector generation, DeWEB upload.
 - `docs/`: launch checklist, demo video script, draft form answers, the fork end-to-end log, and `DOMAIN.md` (moving adpact.xyz to this app). Do not submit or deploy to mainnet until that is approved.
 

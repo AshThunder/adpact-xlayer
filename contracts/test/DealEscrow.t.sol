@@ -556,7 +556,142 @@ contract DealEscrowTest is Test {
         vm.expectRevert();
         IContainerLike(c).execute{value: RELEASE_FEE}(USDC, 0, abi.encodeCall(IERC20.transfer, (address(this), 1)), 0);
     }
+
+    // ---------- apply / approve ----------
+
+    function _appStatus(uint256 cid, address who) internal view returns (DealEscrow.AppStatus st) {
+        (st,,) = escrow.applications(cid, who);
+    }
+
+    function test_apply_thenApprove_bindsSlot_andPays() public {
+        (uint256 id, uint256 cid) = _openCampaign(2);
+        vm.prank(kol);
+        escrow.applyToCampaign(cid, "devbrief", "I post about X Layer weekly");
+        assertEq(uint8(_appStatus(cid, kol)), uint8(DealEscrow.AppStatus.Pending));
+        assertEq(escrow.getDeal(id).terms.kol, address(0), "applying binds nothing");
+        vm.prank(funder);
+        escrow.approveApplication(id, kol);
+        DealEscrow.Deal memory d = escrow.getDeal(id);
+        assertEq(d.terms.kol, kol);
+        assertEq(d.terms.handle, "devbrief");
+        assertEq(d.claimedAt, block.timestamp);
+        assertEq(escrow.walletSlot(cid, kol), id);
+        assertEq(uint8(_appStatus(cid, kol)), uint8(DealEscrow.AppStatus.Approved));
+        _live(id, 21);
+        _payTranche(id, 0);
+        assertEq(IERC20(USDC).balanceOf(kol), 50e6 - (50e6 * 250) / 10_000);
+    }
+
+    function test_apply_rules() public {
+        (uint256 id, uint256 cid) = _openCampaign(2);
+        vm.prank(funder);
+        vm.expectRevert(DealEscrow.NotKol.selector);
+        escrow.applyToCampaign(cid, "funder", "");
+        vm.prank(kol);
+        vm.expectRevert(DealEscrow.BadStatus.selector);
+        escrow.applyToCampaign(cid + 99, "devbrief", "");
+        vm.prank(kol);
+        vm.expectRevert(DealEscrow.BadHandle.selector);
+        escrow.applyToCampaign(cid, "Bad Handle", "");
+        vm.prank(kol);
+        vm.expectRevert(DealEscrow.BadTerms.selector);
+        escrow.applyToCampaign(cid, "devbrief", string(new bytes(281)));
+        vm.prank(kol);
+        escrow.applyToCampaign(cid, "devbrief", "");
+        vm.prank(kol);
+        vm.expectRevert(DealEscrow.AlreadyApplied.selector);
+        escrow.applyToCampaign(cid, "devbrief", "again");
+        // A wallet already holding a slot cannot apply; nor can a handle already bound.
+        vm.prank(kol2);
+        escrow.claimSlot(id, "kol2");
+        vm.prank(kol2);
+        vm.expectRevert(DealEscrow.SlotTaken.selector);
+        escrow.applyToCampaign(cid, "kol2b", "");
+        vm.prank(makeAddr("third"));
+        vm.expectRevert(DealEscrow.SlotTaken.selector);
+        escrow.applyToCampaign(cid, "kol2", "");
+    }
+
+    function test_approve_onlyFunder_onlyPending_onlyFreeSlot() public {
+        (uint256 id, uint256 cid) = _openCampaign(2);
+        vm.prank(kol);
+        escrow.applyToCampaign(cid, "devbrief", "");
+        vm.prank(kol);
+        vm.expectRevert(DealEscrow.NotFunder.selector);
+        escrow.approveApplication(id, kol);
+        vm.prank(funder);
+        vm.expectRevert(DealEscrow.BadStatus.selector);
+        escrow.approveApplication(id, kol2); // kol2 never applied
+        vm.prank(kol2);
+        escrow.claimSlot(id, "kol2");
+        vm.prank(funder);
+        vm.expectRevert(DealEscrow.SlotTaken.selector);
+        escrow.approveApplication(id, kol); // slot held by a live claim
+        vm.prank(funder);
+        escrow.approveApplication(id + 1, kol);
+        vm.prank(funder);
+        vm.expectRevert(DealEscrow.BadStatus.selector);
+        escrow.approveApplication(id + 1, kol); // no longer pending
+    }
+
+    function test_approve_replacesLapsedClaim_andRespectsDeadline() public {
+        DealEscrow.Terms memory t = _terms(USDC, 50e6, address(0), "", 1);
+        t.postBy = uint64(block.timestamp + 10 days);
+        t.at[0] = uint64(block.timestamp + 11 days);
+        uint256 a = _createT(t, 0);
+        uint256 cid = escrow.getDeal(a).campaignId;
+        vm.prank(kol2);
+        escrow.claimSlot(a, "kol2");
+        vm.prank(kol);
+        escrow.applyToCampaign(cid, "devbrief", "");
+        vm.warp(block.timestamp + escrow.SLOT_TTL() + 1);
+        vm.prank(funder);
+        escrow.approveApplication(a, kol);
+        assertEq(escrow.getDeal(a).terms.kol, kol);
+        assertEq(escrow.walletSlot(cid, kol2), 0, "lapsed claimant released");
+        // Past the posting deadline nobody can be approved.
+        vm.prank(kol2);
+        escrow.applyToCampaign(cid, "kol2", "");
+        vm.warp(t.postBy + 1);
+        vm.prank(funder);
+        escrow.revokeClaim(a);
+        vm.prank(funder);
+        vm.expectRevert(DealEscrow.TooLate.selector);
+        escrow.approveApplication(a, kol2);
+    }
+
+    function test_decline_onlyFunder_blocksReapply() public {
+        (, uint256 cid) = _openCampaign(1);
+        vm.prank(kol);
+        escrow.applyToCampaign(cid, "devbrief", "");
+        vm.prank(kol2);
+        vm.expectRevert(DealEscrow.NotFunder.selector);
+        escrow.declineApplication(cid, kol);
+        vm.prank(funder);
+        escrow.declineApplication(cid, kol);
+        assertEq(uint8(_appStatus(cid, kol)), uint8(DealEscrow.AppStatus.Declined));
+        vm.prank(funder);
+        vm.expectRevert(DealEscrow.BadStatus.selector);
+        escrow.declineApplication(cid, kol);
+        vm.prank(kol);
+        vm.expectRevert(DealEscrow.AlreadyApplied.selector);
+        escrow.applyToCampaign(cid, "devbrief", "");
+    }
+
+    function test_reapply_afterApprovedSlotRevoked() public {
+        (uint256 id, uint256 cid) = _openCampaign(1);
+        vm.prank(kol);
+        escrow.applyToCampaign(cid, "devbrief", "");
+        vm.prank(funder);
+        escrow.approveApplication(id, kol);
+        vm.prank(funder);
+        escrow.revokeClaim(id);
+        vm.prank(kol);
+        escrow.applyToCampaign(cid, "devbrief", "second try");
+        assertEq(uint8(_appStatus(cid, kol)), uint8(DealEscrow.AppStatus.Pending));
+    }
 }
 
 interface IERC721Like { function ownerOf(uint256) external view returns (address); }
 interface IContainerLike { function execute(address, uint256, bytes calldata, uint8) external payable returns (bytes memory); }
+

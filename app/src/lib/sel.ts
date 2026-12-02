@@ -7,6 +7,10 @@ export const FN = {
   "getDeal": "0x82fd5bac",
   "createDeal": "0x4f8ee94e",
   "claimSlot": "0x862c3079",
+  "applyToCampaign": "0x2036d14c",
+  "approveApplication": "0x13efe858",
+  "declineApplication": "0xfcee6068",
+  "applications": "0x66852374",
   "revokeClaim": "0xc21d89dd",
   "reopenLapsed": "0xe3c2bf8f",
   "submitPost": "0x930b2bbb",
@@ -16,6 +20,8 @@ export const FN = {
   "trancheAmount": "0x3e9748f8"
 } as const
 export const EV = {
+  "ApplicationDecided": "0x29ba4dc971b444e97a086521607b5a59546c7b0f7fb6ff56ebb1cf3128108f5d",
+  "Applied": "0x440cc9d1437138546e6528f50308829af63f31c5528efb13eea6382baf583589",
   "ConfigChanged": "0xb9b6902016bd1219d5fa6161243b61e7e9f7f959526dd94ef8fa3e403bf881c3",
   "DealCreated": "0x0b0da5b2159723eed649bea22876eb44aaef9baf5f21c548bc23981f9d3aaa09",
   "EIP712DomainChanged": "0x0a6387c9ea3628b88a633bb4f3b151770f70085117a15f9bf3787cda53f13d31",
@@ -30,6 +36,7 @@ export const EV = {
   "Unpaused": "0x5db9ee0a495bf2e6ff9c91a7834c1ba4fdd244a5e8aa4e537bd38aeae4b073aa"
 } as const
 export const ERR = {
+  "AlreadyApplied": "0x00a81806",
   "BadHandle": "0xc9491d4a",
   "BadSignature": "0x5cd5d233",
   "BadStatus": "0x5c975bda",

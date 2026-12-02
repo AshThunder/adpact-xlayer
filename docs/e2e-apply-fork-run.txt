@@ -1,0 +1,12 @@
+campaign 1: deals 1, 2 funded with 40.0 USDC each
+applyToCampaign tx 0xfbc78c2fdd9518f06d4d1c55b58e39d026d0f4f18ae748600f134ba99e1c9ee5; event Applied(@tapeoutcf, "I cover X Layer builds every week."); status Pending; slot 1 kol 0x0000000000000000000000000000000000000000
+apply twice -> AlreadyApplied
+stranger approves -> NotFunder
+approveApplication(1) tx 0x83d4dcebdcc4cb38ce65b6f2ccf398e29ac76b2399c0eb72dc6712e5ddd8036f; status Approved; slot bound to 0x90F79bf6EB2c4f870365E785982E1f101E93b906 @tapeoutcf
+declineApplication tx 0x8861ba6ae04f59951d621e4ef3ca21a6eec635c1d790a3bfcc247aba51e10bd6; status Declined
+declined reapplies -> AlreadyApplied
+approve declined -> BadStatus
+claimSlot(2) via share link tx 0xa42559825dda23a9af17c42f7787a7b45fd440096ee1b9720afbe1601789a2f9; bound to @linkclaimer
+post check: pass post-ok
+payout check: pass tranche-ok
+claimTranche tx 0x08f420b35b888e9fbbb01ae9d3613a39c64d2218ad9c48de2db32cea5f5c7575; creator +39.0 USDC; deal status Paid

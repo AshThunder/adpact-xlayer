@@ -15,22 +15,22 @@ export default function Deals() {
         <div className="wrap">
           <p className="eyebrow">Creator marketplace</p>
           <h1 className="md" style={{ marginTop: 12 }}>Open campaigns</h1>
-          <p>Every campaign and every creator slot. Each slot is one deal with its own container on X Layer.</p>
-          <div className="actions"><a className="btn k" href="#/new"><Icon name="sparkle" />Create campaign</a><a className="btn o" href="#/creator">Creator inbox</a></div>
+          <p>Pick a campaign and apply. The project approves creators one by one; each slot is one deal with its own container on X Layer.</p>
+          <div className="actions"><a className="btn k" href="#/new"><Icon name="sparkle" />Create campaign</a><a className="btn o" href="#/dashboard">Dashboard</a></div>
         </div>
       </section>
       <div className="wrap main-pad">
         <div className="stack lift">
-          {campaigns.length === 0 && <div className="empty"><h2>No campaigns yet</h2><p>Start one in the campaign chat.</p><div className="actions"><a className="btn k" href="#/new">Start a campaign</a></div></div>}
+          {campaigns.length === 0 && <div className="empty"><h2>No campaigns yet</h2><p>Start one with the campaign form.</p><div className="actions"><a className="btn k" href="#/new">Start a campaign</a></div></div>}
           <div className="market">
             {campaigns.map((c) => {
               const taken = c.deals.filter((d) => slotState(d) !== 'open').length
               const open = c.deals.length - taken
               const done = c.deals.filter((d) => d.status === 'Paid' || d.status === 'Refunded').length
               return (
-                <a key={c.id} href={`#/campaign/${c.id}`} className="card mcard">
+                <div key={c.id} className="card mcard">
                   <span className="top"><span className="mono">Campaign {c.id}</span>{mine(c.funder) && isDemo() ? <span className="mine-tag">Yours</span> : <span className={`chipx ${open ? 'open' : 'claimed'}`}>{open ? `${open} open` : 'Full'}</span>}</span>
-                  <h2>{campaignTitle(c)}</h2>
+                  <h2><a href={`#/campaign/${c.id}`}>{campaignTitle(c)}</a></h2>
                   <div className="bar" role="img" aria-label={`${taken} of ${c.deals.length} slots taken`}><i style={{ width: `${(taken / c.deals.length) * 100}%` }} /></div>
                   <div className="meta">
                     <div><span>Budget</span><strong>{fmtAmount(c.token, c.total)}</strong></div>
@@ -38,8 +38,13 @@ export default function Deals() {
                     <div><span>Slots taken</span><strong>{taken} / {c.deals.length}</strong></div>
                     <div><span>Settled</span><strong>{done}</strong></div>
                   </div>
-                  <span className="go">View campaign <Icon name="arrow" /></span>
-                </a>
+                  <div className="mact">
+                    {mine(c.funder)
+                      ? <a className="btn k sm" href={`#/campaign/${c.id}`}>Review applications</a>
+                      : open > 0 && <a className="btn y sm" href={`#/campaign/${c.id}/apply`}>Apply<Icon name="arrow" /></a>}
+                    <a className="btn o sm" href={`#/campaign/${c.id}`}>View campaign</a>
+                  </div>
+                </div>
               )
             })}
           </div>

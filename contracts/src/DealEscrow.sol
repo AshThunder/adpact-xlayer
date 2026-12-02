@@ -51,6 +51,14 @@ contract DealEscrow is EIP712, ReentrancyGuard, Pausable, Ownable {
 
     enum Status { None, Funded, Live, Paid, Refunded }
     enum Verdict { None, PostOk, Unused, Fail }
+    enum AppStatus { None, Pending, Approved, Declined }
+
+    /// A creator's request for a slot in a campaign. The project approves it into a specific open slot.
+    struct Application {
+        AppStatus status;
+        uint64 at;
+        string handle;
+    }
 
     /// One deal = one creator slot. A campaign is N deals sharing a campaignId and the same funder.
     struct Terms {
@@ -119,6 +127,8 @@ contract DealEscrow is EIP712, ReentrancyGuard, Pausable, Ownable {
     mapping(uint256 => mapping(address => uint256)) public walletSlot;
     /// campaignId => keccak(handle) => dealId holding it (one slot per handle per campaign)
     mapping(uint256 => mapping(bytes32 => uint256)) public handleSlot;
+    /// campaignId => creator wallet => application
+    mapping(uint256 => mapping(address => Application)) public applications;
 
     event DealCreated(uint256 indexed dealId, address indexed funder, address indexed kol, address token, uint256 amount, uint256 circuitId, address container, uint256 campaignId);
     event SlotClaimed(uint256 indexed dealId, address indexed kol, string handle, uint256 campaignId);
@@ -128,6 +138,8 @@ contract DealEscrow is EIP712, ReentrancyGuard, Pausable, Ownable {
     event Refunded(uint256 indexed dealId, address indexed funder, uint256 amount, uint8 reason);
     event ReceiptWritten(uint256 indexed dealId, address container, bool ok);
     event ConfigChanged();
+    event Applied(uint256 indexed campaignId, address indexed kol, string handle, string pitch);
+    event ApplicationDecided(uint256 indexed campaignId, address indexed kol, bool approved, uint256 dealId);
 
     error BadStatus();
     error BadSignature();
@@ -139,6 +151,7 @@ contract DealEscrow is EIP712, ReentrancyGuard, Pausable, Ownable {
     error NotFunder();
     error SlotTaken();
     error LowGas();
+    error AlreadyApplied();
     error FeeTooLow(uint256 sent, uint256 required);
 
     constructor(
@@ -249,19 +262,47 @@ contract DealEscrow is EIP712, ReentrancyGuard, Pausable, Ownable {
     /// wallet and per handle in a campaign. A lapsed claim (no accepted post within 72h) is replaced.
     function claimSlot(uint256 dealId, string calldata handle) external nonReentrant whenNotPaused {
         Deal storage d = _deals[dealId];
-        if (!d.open || d.status != Status.Funded) revert BadStatus();
-        if (block.timestamp > d.terms.postBy) revert TooLate();
         if (msg.sender == d.funder) revert NotKol();
-        if (d.terms.kol != address(0)) {
-            if (block.timestamp <= d.claimedAt + SLOT_TTL) revert SlotTaken();
-            _reopen(dealId, d, 2);
-        }
         _checkHandle(handle);
-        _bindSlot(d.campaignId, dealId, msg.sender, handle);
-        d.terms.kol = msg.sender;
-        d.terms.handle = handle;
-        d.claimedAt = uint64(block.timestamp);
-        emit SlotClaimed(dealId, msg.sender, handle, d.campaignId);
+        _claim(dealId, d, msg.sender, handle);
+    }
+
+    /// A creator asks for a slot in a campaign instead of claiming one directly. No money moves.
+    /// One live application per wallet per campaign; a declined wallet cannot reapply.
+    function applyToCampaign(uint256 campaignId, string calldata handle, string calldata pitch) external whenNotPaused {
+        address f = campaignFunder[campaignId];
+        if (f == address(0)) revert BadStatus();
+        if (msg.sender == f) revert NotKol();
+        _checkHandle(handle);
+        if (bytes(pitch).length > 280) revert BadTerms();
+        if (walletSlot[campaignId][msg.sender] != 0 || handleSlot[campaignId][keccak256(bytes(handle))] != 0) revert SlotTaken();
+        Application storage a = applications[campaignId][msg.sender];
+        if (a.status == AppStatus.Pending || a.status == AppStatus.Declined) revert AlreadyApplied();
+        a.status = AppStatus.Pending;
+        a.at = uint64(block.timestamp);
+        a.handle = handle;
+        emit Applied(campaignId, msg.sender, handle, pitch);
+    }
+
+    /// The project approves a pending applicant into one of its open slots. Same binding and 72h post
+    /// window as a direct claim. A lapsed claim on that slot is replaced.
+    function approveApplication(uint256 dealId, address kol) external whenNotPaused {
+        Deal storage d = _deals[dealId];
+        if (msg.sender != d.funder) revert NotFunder();
+        Application storage a = applications[d.campaignId][kol];
+        if (a.status != AppStatus.Pending) revert BadStatus();
+        _claim(dealId, d, kol, a.handle);
+        a.status = AppStatus.Approved;
+        emit ApplicationDecided(d.campaignId, kol, true, dealId);
+    }
+
+    /// The project turns a pending applicant down. No money moves.
+    function declineApplication(uint256 campaignId, address kol) external {
+        if (msg.sender != campaignFunder[campaignId]) revert NotFunder();
+        Application storage a = applications[campaignId][kol];
+        if (a.status != AppStatus.Pending) revert BadStatus();
+        a.status = AppStatus.Declined;
+        emit ApplicationDecided(campaignId, kol, false, 0);
     }
 
     /// The project takes a claimed open slot back before a post is accepted.
@@ -421,6 +462,21 @@ contract DealEscrow is EIP712, ReentrancyGuard, Pausable, Ownable {
         if (walletSlot[campaignId][kol] != 0 || handleSlot[campaignId][h] != 0) revert SlotTaken();
         walletSlot[campaignId][kol] = dealId;
         handleSlot[campaignId][h] = dealId;
+    }
+
+    /// Binds an open slot to a creator: replaces a lapsed claim, one slot per wallet and handle.
+    function _claim(uint256 dealId, Deal storage d, address kol, string memory handle) internal {
+        if (!d.open || d.status != Status.Funded) revert BadStatus();
+        if (block.timestamp > d.terms.postBy) revert TooLate();
+        if (d.terms.kol != address(0)) {
+            if (block.timestamp <= d.claimedAt + SLOT_TTL) revert SlotTaken();
+            _reopen(dealId, d, 2);
+        }
+        _bindSlot(d.campaignId, dealId, kol, handle);
+        d.terms.kol = kol;
+        d.terms.handle = handle;
+        d.claimedAt = uint64(block.timestamp);
+        emit SlotClaimed(dealId, kol, handle, d.campaignId);
     }
 
     function _reopen(uint256 dealId, Deal storage d, uint8 reason) internal {

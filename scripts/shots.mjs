@@ -23,10 +23,10 @@ for (const [vp, sfx] of [[{ width: 1440, height: 900 }, ''], [{ width: 390, heig
   await go('/about'); await shot(p, 'about' + sfx);
   await go('/deals'); await shot(p, 'market' + sfx);
   await go('/campaign/1'); await shot(p, 'campaign' + sfx);
-  await go('/new');
+  await go('/new'); await p.click('button:has-text("Describe it instead")');
   await p.fill('textarea, input[name=campaign], .composer .inp', '$600 for 3 creators over 2 months, paid in stages, must contain #AdPact and web3.okx.com/xlayer');
   await p.keyboard.press('Enter');
-  await p.waitForSelector('.draft-grid', { timeout: 15000 }).catch(() => errs.push('no draft'));
+  await p.waitForSelector('.prefill', { timeout: 15000 }).catch(() => errs.push('no draft'));
   await shot(p, 'new' + sfx);
   if (!sfx) {
     await go('/creator'); await p.getByRole('button', { name: 'Creator' }).first().click(); await shot(p, 'inbox');

@@ -13,6 +13,8 @@ const DealPage = lazy(() => import('@/pages/DealPage'))
 const ReceiptPage = lazy(() => import('@/pages/ReceiptPage'))
 const Deals = lazy(() => import('@/pages/Deals'))
 const Inbox = lazy(() => import('@/pages/Inbox'))
+const Dashboard = lazy(() => import('@/pages/Dashboard'))
+const XLayer = lazy(() => import('@/pages/XLayer'))
 
 function DemoBanner() {
   const w = useWallet()
@@ -32,9 +34,9 @@ function DemoBanner() {
   )
 }
 
-const NAV = [['#/deals', 'Marketplace'], ['#/new', 'Create campaign'], ['#/creator', 'Creator inbox'], ['#/about', 'About']] as const
+const NAV = [['#/deals', 'Marketplace'], ['#/new', 'Create campaign'], ['#/dashboard', 'Dashboard'], ['#/xlayer', 'Built on X Layer'], ['#/about', 'How it works']] as const
 const isActive = (h: string, route: string) =>
-  route.startsWith(h.slice(1)) || (h === '#/deals' && /^\/(d|r|campaign)\//.test(route)) || (h === '#/creator' && route.startsWith('/c/'))
+  route.startsWith(h.slice(1)) || (h === '#/deals' && /^\/(d|r|campaign)\//.test(route)) || (h === '#/dashboard' && /^\/(creator|c\/)/.test(route))
 
 function Header({ route }: { route: string }) {
   const w = useWallet()
@@ -78,12 +80,14 @@ function Routes({ route }: { route: string }) {
   const page =
     d != null ? <DealPage id={d} /> :
     r != null ? <ReceiptPage id={r} /> :
-    cp != null ? <CampaignPage id={cp} /> :
+    cp != null ? <CampaignPage id={cp} focusApply={route.endsWith('/apply')} /> :
     cl != null ? <ClaimPage id={cl} /> :
     route.startsWith('/new') ? <NewCampaign /> :
     route.startsWith('/deals') ? <Deals /> :
     route.startsWith('/about') ? <About /> :
-    route.startsWith('/creator') ? <Inbox /> : <Landing />
+    route.startsWith('/creator') ? <Inbox /> :
+    route.startsWith('/dashboard') ? <Dashboard /> :
+    route.startsWith('/xlayer') ? <XLayer /> : <Landing />
   return (
     <main id="main" tabIndex={-1} key={route} className="page-enter">
       <Suspense fallback={<Loading />}>{page}</Suspense>
@@ -92,7 +96,7 @@ function Routes({ route }: { route: string }) {
 }
 
 const TITLES: [RegExp, string][] = [
-  [/^\/deals/, 'Marketplace'], [/^\/new/, 'Create campaign'], [/^\/creator/, 'Creator inbox'], [/^\/about/, 'How it works'],
+  [/^\/deals/, 'Marketplace'], [/^\/new/, 'Create campaign'], [/^\/creator/, 'Creator inbox'], [/^\/about/, 'How it works'], [/^\/dashboard/, 'Dashboard'], [/^\/xlayer/, 'Built on X Layer'],
   [/^\/campaign\//, 'Campaign'], [/^\/c\//, 'Claim a slot'], [/^\/d\//, 'Deal'], [/^\/r\//, 'Receipt'],
 ]
 

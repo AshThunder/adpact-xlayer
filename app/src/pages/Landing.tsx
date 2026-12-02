@@ -4,8 +4,8 @@ import { Icon } from '@/components/bits'
 const toHow = () => document.getElementById('how-it-works')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
 
 const STEPS = [
-  { icon: 'lock', t: 'Create & escrow', p: 'Describe the campaign in one sentence. Each creator slot is funded into its own TapeOut container on X Layer.' },
-  { icon: 'link', t: 'Share a claim link', p: 'Creators take an open slot with a wallet and their X handle. A claim with no post in 72 hours reopens.' },
+  { icon: 'lock', t: 'Create & escrow', p: 'Fill in four short steps, or describe the campaign in a sentence. Each creator slot is funded into its own TapeOut container on X Layer.' },
+  { icon: 'user', t: 'Creators apply', p: 'Creators apply from the marketplace and you approve or decline. Or share a link for instant claims. A slot with no post in 72 hours reopens.' },
   { icon: 'scan', t: 'Verified on two sources', p: 'The verifier reads the post from two public sources: right author, required link or tag, still up.' },
   { icon: 'coins', t: 'Automated payout', p: 'A signed check releases the fee, less 2.5%. A failed check refunds what is left, with no fee.' },
 ]
@@ -17,7 +17,7 @@ export default function Landing() {
         <div className="wrap">
           <div>
             <h1 id="hero-title">Trustless creator sponsorships. <span className="accent">Paid when the post holds.</span></h1>
-            <p className="lede">Lock each creator&rsquo;s fee on X Layer. A verifier checks the post on two public sources, and the money moves only when it passes. No chasing invoices, no unpaid posts.</p>
+            <p className="lede">A brand pays up front, the post goes live, and three days later it is quietly deleted. AdPact locks each creator&rsquo;s fee on X Layer and releases it only while the post is still up, so neither side has to trust the other.</p>
             <div className="cta">
               <a className="btn k lg" href="#/new"><Icon name="sparkle" />Create a campaign</a>
               <button type="button" className="btn o lg" onClick={toHow}>View how it works</button>
@@ -36,6 +36,34 @@ export default function Landing() {
           <div><strong className="accent">Two-source check</strong><span>Signed proof before money moves</span></div>
         </div>
       </div>
+
+      <section className="sec" aria-labelledby="problem">
+        <div className="wrap">
+          <div className="sec-head">
+            <h2 id="problem">Sponsored posts run on trust. It breaks both ways.</h2>
+            <p>Today the only enforcement is screenshots and arguments. Nobody refunds a deleted post, and nobody chases a late invoice for you.</p>
+          </div>
+          <div className="split problem">
+            <div className="card">
+              <h3>Advertisers worry about</h3>
+              <ul className="ticks">
+                <li><Icon name="close" /><span>Paying up front for a post that disappears a few days later.</span></li>
+                <li><Icon name="close" /><span>Posts edited after payment so the link or tag is gone.</span></li>
+                <li><Icon name="close" /><span>Agencies and manual disputes eating the budget.</span></li>
+              </ul>
+            </div>
+            <div className="card">
+              <h3>Creators worry about</h3>
+              <ul className="ticks">
+                <li><Icon name="close" /><span>Doing the work and never getting paid.</span></li>
+                <li><Icon name="close" /><span>Waiting weeks for a payment to settle.</span></li>
+                <li><Icon name="close" /><span>Vague approvals that change after the post is up.</span></li>
+              </ul>
+            </div>
+          </div>
+          <p className="stage-note"><b>AdPact&rsquo;s answer:</b> the fee is locked before the post goes up, checked against fixed rules, and released only while the post stays live. Fail the check and the advertiser gets back what is left.</p>
+        </div>
+      </section>
 
       <section className="sec" id="how-it-works" aria-labelledby="how" style={{ scrollMarginTop: 88 }}>
         <div className="wrap">
@@ -85,7 +113,8 @@ export default function Landing() {
             <p className="sub">Stop paying for posts that never go up or quietly come down. Your budget stays locked until the post is verified.</p>
             <ul className="ticks">
               <li><Icon name="shield" /><span><b>Escrow protection.</b> Funds release only when the check passes.</span></li>
-              <li><Icon name="sparkle" /><span><b>Campaign chat.</b> Type the brief as one sentence, get an editable draft.</span></li>
+              <li><Icon name="sparkle" /><span><b>Form or chat.</b> Four short steps, or one sentence that fills the form for you.</span></li>
+              <li><Icon name="user" /><span><b>You pick the creators.</b> Approve or decline each application.</span></li>
               <li><Icon name="clock" /><span><b>Post-and-delete cover.</b> Deleted posts trigger a refund of what is left.</span></li>
             </ul>
             <div className="actions"><a className="btn soft lg" href="#/new">Create campaign</a></div>
@@ -98,7 +127,19 @@ export default function Landing() {
               <li><Icon name="scan" /><span><b>Objective checks.</b> Clear rules: your handle, the link, the tag. No subjective approvals.</span></li>
               <li><Icon name="zap" /><span><b>Fast settlement.</b> Claim the payout as soon as the check is signed.</span></li>
             </ul>
-            <div className="actions"><a className="btn k lg" href="#/creator">Find sponsorships</a></div>
+            <div className="actions"><a className="btn k lg" href="#/deals">Find sponsorships</a></div>
+          </div>
+        </div>
+      </section>
+
+      <section className="sec" aria-labelledby="xl" style={{ paddingTop: 0 }}>
+        <div className="wrap">
+          <div className="card xl-teaser">
+            <div>
+              <h2 id="xl">Built on X Layer: stablecoins, one container per deal, a signed check.</h2>
+              <p className="sub">USDC budgets on X Layer, a TapeOut circuit and container for every deal, and an open-source verifier. Here is what each piece does, in plain words.</p>
+            </div>
+            <a className="btn k lg" href="#/xlayer">See the stack<Icon name="arrow" /></a>
           </div>
         </div>
       </section>
@@ -106,7 +147,7 @@ export default function Landing() {
       <section className="band" aria-labelledby="ready">
         <div className="wrap">
           <h2 id="ready">Ready to launch your first trustless campaign?</h2>
-          <p>Open a campaign in a minute and share the claim link with creators.</p>
+          <p>Open a campaign in a minute. Creators apply from the marketplace, or you share the link.</p>
           <div className="actions"><a className="btn or lg" href="#/new"><Icon name="megaphone" />Start a campaign</a></div>
         </div>
       </section>

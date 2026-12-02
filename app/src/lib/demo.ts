@@ -12,10 +12,11 @@ const SETUP_BASE = 91300000000000000n // tape-out + margin
 const RELEASE = 1300000000000000n
 const BPS = 250n
 const DAY = 86400
-const KEY = 'adpact-demo-v1'
+const KEY = 'adpact-demo-v2'
 
 type Row = { deal: Deal; events: DealEvent[]; files: Record<string, string>; held: bigint }
-type State = { offset: number; nextId: number; nextCampaign: number; nextCircuit: number; rows: Row[]; names: Record<number, string> }
+export type DemoApp = { campaignId: number; kol: string; handle: string; pitch: string; status: 'Pending' | 'Approved' | 'Declined'; at: number; dealId: number }
+type State = { offset: number; nextId: number; nextCampaign: number; nextCircuit: number; rows: Row[]; names: Record<number, string>; apps: DemoApp[] }
 
 const listeners = new Set<() => void>()
 const notify = () => { persist(); listeners.forEach((f) => f()) }
@@ -26,7 +27,7 @@ const revive = (_k: string, v: unknown) =>
   (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v as object).length === 1 && typeof (v as { __b?: unknown }).__b === 'string') ? BigInt((v as { __b: string }).__b) : v
 const replace = (_k: string, v: unknown) => (typeof v === 'bigint' ? { __b: v.toString() } : v)
 function load(): State {
-  try { const raw = sessionStorage.getItem(KEY); if (raw) return JSON.parse(raw, revive) as State } catch { /* fresh */ }
+  try { const raw = sessionStorage.getItem(KEY); if (raw) { const st = JSON.parse(raw, revive) as State; st.apps ??= []; return st } } catch { /* fresh */ }
   return seed()
 }
 function persist() { try { sessionStorage.setItem(KEY, JSON.stringify(state, replace)) } catch { /* private mode */ } }
@@ -51,7 +52,7 @@ function receiptJson(r: Row, payout: number, at: number) {
 
 function seed(): State {
   const now = Math.floor(Date.now() / 1000)
-  const s: State = { offset: 0, nextId: 1, nextCampaign: 1, nextCircuit: 4101, rows: [], names: {} }
+  const s: State = { offset: 0, nextId: 1, nextCampaign: 1, nextCircuit: 4101, rows: [], names: {}, apps: [] }
   const add = (campaignId: number, t: Terms, createdAt: number) => {
     const id = s.nextId++
     const circuitId = BigInt(s.nextCircuit++)
@@ -106,6 +107,12 @@ function seed(): State {
   const q = add(c2, { ...base2 }, t2)
   claim(q, '0x000000000000000000000000000000000000e1e1', 'layer_lena', now - 10 * 3600)
   for (let i = 0; i < 3; i++) add(c2, { ...base2 }, t2)
+  // Applications waiting on the project, plus one it turned down.
+  s.apps.push(
+    { campaignId: c2, kol: '0x000000000000000000000000000000000000a9a9', handle: 'mira_builds', pitch: 'I write weekly X Layer build threads, 12k followers, mostly developers.', status: 'Pending', at: now - 5 * 3600, dealId: 0 },
+    { campaignId: c2, kol: '0x000000000000000000000000000000000000a8a8', handle: 'zk_tomi', pitch: 'Short explainers on ZK and L2s. Happy to pin the post for the full 60 days.', status: 'Pending', at: now - 2 * 3600, dealId: 0 },
+    { campaignId: c2, kol: '0x000000000000000000000000000000000000a7a7', handle: 'airdrop_alpha', pitch: 'Big reach, fast turnaround.', status: 'Declined', at: now - 20 * 3600, dealId: 0 },
+  )
   return s
 }
 
@@ -143,6 +150,54 @@ export async function demoCreate(w: Wallet, t: Terms, campaignId: number, meta?:
   state.rows.push({ deal, held: t.amount, files: {}, events: [ev('DealCreated', now, { dealId: BigInt(id), campaignId: BigInt(campaignId), kol: t.kol })] })
   notify()
   return { dealId: id, campaignId }
+}
+
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+export const demoApplications = async (campaignId?: number) => state.apps.filter((x) => campaignId == null || x.campaignId === campaignId).map((x) => ({ ...x }))
+
+export async function demoApply(w: Wallet, campaignId: number, handle: string, pitch: string) {
+  const rows = state.rows.filter((x) => x.deal.campaignId === campaignId)
+  if (!rows.length) fail(`There is no campaign ${campaignId} in this demo.`)
+  if (same(w.address, rows[0].deal.funder)) fail('The project cannot apply to its own campaign. Switch to Creator in the demo bar.')
+  if (!/^[a-z0-9_]{1,15}$/.test(handle)) fail('X handles are 1 to 15 lowercase letters, numbers or _.')
+  if (pitch.length > 280) fail('Keep the pitch under 280 characters.')
+  const live = rows.filter((x) => x.deal.status !== 'Refunded')
+  if (live.some((x) => same(x.deal.terms.kol, w.address))) fail('This wallet already holds a slot in this campaign.')
+  if (live.some((x) => x.deal.terms.handle === handle)) fail(`@${handle} already holds a slot in this campaign.`)
+  const prev = state.apps.find((x) => x.campaignId === campaignId && same(x.kol, w.address))
+  if (prev && prev.status !== 'Approved') fail(prev.status === 'Pending' ? 'You already applied. The project has not decided yet.' : 'The project declined this wallet for this campaign.')
+  state.apps = state.apps.filter((x) => x !== prev)
+  state.apps.push({ campaignId, kol: w.address, handle, pitch, status: 'Pending', at: demoNow(), dealId: 0 })
+  notify()
+  return rec()
+}
+
+export async function demoApprove(w: Wallet, dealId: number, kol: string) {
+  const r = row(dealId), d = r.deal, now = demoNow()
+  if (!same(w.address, d.funder)) fail('Only the project that funded this campaign can do that.')
+  const a = state.apps.find((x) => x.campaignId === d.campaignId && same(x.kol, kol))
+  if (!a || a.status !== 'Pending') fail('That application is not pending.')
+  if (!d.open || d.status !== 'Funded') fail('This slot is not open.')
+  if (now > Number(d.terms.postBy)) fail('Too late: the posting deadline passed.')
+  if (d.terms.kol !== ZERO) {
+    if (now <= Number(d.claimedAt) + 72 * 3600) fail('That slot is taken.')
+    demoReopen(dealId, 2)
+  }
+  d.terms.kol = a!.kol; d.terms.handle = a!.handle; d.claimedAt = BigInt(now)
+  a!.status = 'Approved'; a!.dealId = dealId
+  r.events.push(ev('SlotClaimed', now, { kol: a!.kol, handle: a!.handle, approved: true }))
+  notify()
+  return rec()
+}
+
+export async function demoDecline(w: Wallet, campaignId: number, kol: string) {
+  const first = state.rows.find((x) => x.deal.campaignId === campaignId)
+  if (!first || !same(w.address, first.deal.funder)) fail('Only the project that funded this campaign can do that.')
+  const a = state.apps.find((x) => x.campaignId === campaignId && same(x.kol, kol))
+  if (!a || a.status !== 'Pending') fail('That application is not pending.')
+  a!.status = 'Declined'
+  notify()
+  return rec()
 }
 
 export async function demoClaimSlot(w: Wallet, dealId: number, handle: string) {

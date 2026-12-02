@@ -1,14 +1,14 @@
 // WCAG contrast audit of rendered text (computed colours vs nearest opaque background). Usage: BASE=... node scripts/contrast.mjs
 import { chromium } from 'playwright-core';
 const BASE = process.env.BASE || 'http://localhost:4317';
-const routes = ['/', '/about', '/deals', '/new', '/campaign/2', '/c/2', '/d/4', '/r/1', '/creator'];
+const routes = ['/', '/about', '/deals', '/new', '/campaign/2', '/c/2', '/d/4', '/r/1', '/creator', '/dashboard', '/xlayer'];
 const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome' });
 let fails = 0, checked = 0, min = 99;
 for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
   const p = await b.newPage({ viewport: vp });
   for (const r of routes) {
     await p.goto(`${BASE}/#${r}`, { waitUntil: 'networkidle' }); await p.waitForTimeout(400);
-    if (r === '/new') { await p.fill('#say', '$600 for 3 creators over 2 months, paid in stages, must contain #AdPact'); await p.keyboard.press('Enter'); await p.waitForSelector('.draft-grid'); }
+    if (r === '/new') { await p.click('button:has-text("Describe it instead")'); await p.fill('#say', '$600 for 3 creators over 2 months, paid in stages, must contain #AdPact'); await p.keyboard.press('Enter'); await p.waitForSelector('.prefill'); }
     const res = await p.evaluate(() => {
       const parse = (c) => { const m = c.match(/[\d.]+/g); return m ? m.map(Number) : [0, 0, 0, 0]; };
       const lum = ([r, g, b]) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };

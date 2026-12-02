@@ -67,3 +67,18 @@ test('parseUnits / formatUnits', () => {
   assert.equal(formatUnits(92600000000000000n, 18), '0.0926')
   assert.equal(formatUnits(487500000n, 6), '487.5')
 })
+
+test('encodes the apply / approve / decline calls the same way ethers does', async () => {
+  const { decodeTuple } = await import('../src/lib/abi.ts')
+  const kol = '0x90f79bf6eb2c4f870365e785982e1f101e93b906'
+  assert.equal(encodeFun(FN.applyToCampaign, ['uint256', 'string', 'string'], [3n, 'tapeoutcf', 'I cover X Layer builds.']).toLowerCase(),
+    iface.encodeFunctionData('applyToCampaign', [3n, 'tapeoutcf', 'I cover X Layer builds.']).toLowerCase())
+  assert.equal(encodeFun(FN.approveApplication, ['uint256', 'address'], [7n, kol]).toLowerCase(), iface.encodeFunctionData('approveApplication', [7n, kol]).toLowerCase())
+  assert.equal(encodeFun(FN.declineApplication, ['uint256', 'address'], [3n, kol]).toLowerCase(), iface.encodeFunctionData('declineApplication', [3n, kol]).toLowerCase())
+  // applications(campaignId, kol) returns (status, at, handle); the Applied event carries (handle, pitch).
+  const ret = iface.encodeFunctionResult('applications', [1, 1775000000n, 'tapeoutcf'])
+  assert.deepEqual(decodeTuple(['uint8', 'uint64', 'string'], ret), [1n, 1775000000n, 'tapeoutcf'])
+  const ev = iface.getEvent('Applied')!
+  const log = iface.encodeEventLog(ev, [3n, kol, 'tapeoutcf', 'a pitch'])
+  assert.deepEqual(decodeTuple(['string', 'string'], log.data), ['tapeoutcf', 'a pitch'])
+})
