@@ -1,0 +1,19 @@
+slot 1: deal 1 campaign 1 container 0x4986A1dF898A34B7c32eE2a3e25CA08B48A3Deba holds 100.0 USDC; setup fee 0.0952 OKB; tx 0xb854e8fc3290a2abb77732d92b525fbbb52be39f97d1651a205e3c7eb0acb9bf
+slot 2: deal 2 campaign 1 container 0x27c59dF1E94A1F4B6d3B114D8781160Eb91406B8 holds 100.0 USDC; setup fee 0.0952 OKB; tx 0xf32e02972ed0de2b7b4095a8d70be5100883f57112395834adcaa7f1c8357df8
+claimSlot(1, tapeoutcf) by 0x90F79bf6EB2c4f870365E785982E1f101E93b906 tx 0x626c0b7436cd025eb6233d4acf9ce9372ce4f75d7ba7d116db48f0606ac5d5c4; container still 100.0 USDC
+same wallet, second slot -> SlotTaken
+post check: pass post-ok [["syndication",true,[]],["fxtwitter",true,[]]]
+submitPost tx 0xe947cd617ca143f3ec4d433e6be5175f3ea2c448d6bd8afbacf5da97726771be; status Live
+recheck before payout #1 date: none payout #1 is due at 1798787274
+recheck payout #1: pass tranche-ok index 0
+  claimTranche(1, 0) sent by a third party tx 0x33efe15861cf381cd7c71f30988f6e370033b2201a2544365517ec2f14ae7b5b: creator +48.75, treasury +1.25, container left 50.0
+recheck payout #2: pass tranche-ok index 1
+  claimTranche(1, 1) sent by a third party tx 0x23a8b59be8bdbf94bb00074bf782e0bbc6970792463128488e579e313b41e94e: creator +29.25, treasury +0.75, container left 20.0
+recheck payout #3: pass tranche-ok index 2
+  claimTranche(1, 2) sent by a third party tx 0xe52889405ecf75eb1dd0eea7e2ce66eaef262ad28f971d9b99e31c4a947150db: creator +19.5, treasury +0.5, container left 0.0
+payout-1.json: {"deal":1,"campaign":1,"status":"partial","payout":1,"payouts":3,"post":"2120843420050809214","handle":"tapeoutcf","amount":"100000000","released":"50000000","token":"0x74b7f16337b8972027f6196a17a631ac6de26d22","kol":"0x90f79bf6eb2c4f870365e785982e1f101e93b906","funder":"0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc","at":1798787341}
+receipt.json: {"deal":1,"campaign":1,"status":"paid","payout":3,"payouts":3,"post":"2120843420050809214","handle":"tapeoutcf","amount":"100000000","released":"100000000","token":"0x74b7f16337b8972027f6196a17a631ac6de26d22","kol":"0x90f79bf6eb2c4f870365e785982e1f101e93b906","funder":"0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc","at":1803971341}
+deal 3: squatter @someone_else submits @TapeOutCF's post -> fail none posted by @TapeOutCF, not @someone_else
+reopenLapsed(3) tx 0xe5d213b3adfced3fac6c6e85cabdf37d0159b53e6044e37d27724be15829050f; kol now 0x0000000000000000000000000000000000000000
+refundTimeout(3) tx 0x998a59371e298729dae4277cfc0c2bb5d447dd9b6b5a85207449161b17f332a0: project +100.0 USDC
+refundTimeout(2) unclaimed slot: project +100.0 USDC; reservedOkb 0.0
