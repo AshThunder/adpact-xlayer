@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useState } from 'react'
 import { isDemo, resetDemo } from '@/lib/chain'
 import { short } from '@/lib/time'
 import { WalletProvider, useHashRoute, useWallet } from '@/lib/wallet'
-import { Check, Icon, Logo, Loading } from '@/components/bits'
+import { Check, Icon, LiveCue, Logo, Loading } from '@/components/bits'
 import { XConnectProvider, XConnectButton } from '@/components/XConnect'
 
 const Landing = lazy(() => import('@/pages/Landing'))
@@ -55,6 +55,7 @@ function Header({ route }: { route: string }) {
           {NAV.map(([h, label]) => <a key={h} href={h} aria-current={isActive(h, route) ? 'page' : undefined}>{label}</a>)}
         </nav>
         <div className="right">
+          <LiveCue />
           <span className="net" title={isDemo() ? 'Demo data, modelled on X Layer' : 'X Layer mainnet, chain 196'}><span className="dot" aria-hidden="true" />{isDemo() ? 'X Layer · demo' : 'X Layer'}</span>
           <XConnectButton />
           {connectBtn}

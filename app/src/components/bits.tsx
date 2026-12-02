@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { onDemoChange, isDemo, fmtAmount, trancheAmount, type Deal, type Status } from '@/lib/chain'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { onDemoChange, isDemo, fmtAmount, trancheAmount, latestBlock, type Deal, type Status } from '@/lib/chain'
 import { userFacingActionError, userFacingLoadError } from '@/lib/rpcPool'
+import { bumpLive, configureLive, noteUpdated, onLiveTick, onUpdatedCue, snapshot, startLive } from '@/lib/live'
 import { fmtDate } from '@/lib/time'
 
 export const Check = () => (
@@ -48,12 +49,57 @@ export function LoadError({ error, onRetry }: { error: string; onRetry: () => vo
 }
 
 /** Re-runs `fn` on mount, on demand, and whenever the demo state changes. */
-export function useData<T>(fn: () => Promise<T>, deps: unknown[] = []) {
+function ensureBrowserLive() {
+  if (typeof document === 'undefined' || isDemo()) return
+  configureLive({
+    now: () => Date.now(),
+    hidden: () => document.visibilityState === 'hidden',
+    onVisibility: (cb) => {
+      const h = () => cb()
+      document.addEventListener('visibilitychange', h)
+      return () => document.removeEventListener('visibilitychange', h)
+    },
+    latestBlock,
+  })
+  startLive()
+}
+
+export function LiveCue() {
+  const [on, setOn] = useState(false)
+  const tRef = useRef<number>(0)
+  useEffect(() => onUpdatedCue(() => {
+    setOn(true)
+    if (tRef.current) window.clearTimeout(tRef.current)
+    tRef.current = window.setTimeout(() => setOn(false), 2500)
+  }), [])
+  return <span className={on ? 'live-cue on' : 'live-cue'} role="status" aria-live="polite">{on ? 'Updated' : ''}</span>
+}
+
+export function useData<T>(fn: () => Promise<T>, deps: unknown[] = [], opts?: { live?: boolean | 'logs' }) {
+  const live = opts?.live ?? true
   const [data, setData] = useState<T>()
   const [error, setError] = useState<string>()
-  const load = useCallback(() => { fn().then((d) => { setData(d); setError(undefined) }).catch((e) => setError(userFacingLoadError(e))) }, deps) // eslint-disable-line
-  useEffect(() => { load(); return isDemo() ? onDemoChange(load) : undefined }, [load])
-  return { data, error, reload: load }
+  const dataRef = useRef<T | undefined>(undefined)
+  const load = useCallback((mode: 'full' | 'quiet' = 'full') => {
+    return fn().then((d) => {
+      const prev = dataRef.current === undefined ? undefined : snapshot(dataRef.current)
+      const next = snapshot(d)
+      dataRef.current = d
+      setData(d)
+      setError(undefined)
+      if (mode === 'quiet' && prev !== undefined && prev !== next) noteUpdated()
+    }).catch((e) => {
+      if (dataRef.current === undefined) setError(userFacingLoadError(e))
+    })
+  }, deps) // eslint-disable-line
+  useEffect(() => {
+    load('full')
+    if (isDemo()) return onDemoChange(() => load('full'))
+    if (!live) return
+    ensureBrowserLive()
+    return onLiveTick(() => { void load('quiet') }, live === 'logs' ? 'logs' : 'views')
+  }, [load])
+  return { data, error, reload: () => load('full') }
 }
 
 /** Runs an async action with busy and error state. */
@@ -62,7 +108,7 @@ export function useAction() {
   const [error, setError] = useState<string>()
   const run = useCallback(async (label: string, f: () => Promise<unknown>) => {
     setBusy(label); setError(undefined)
-    try { return await f() } catch (e: any) { setError(userFacingActionError(e)) } finally { setBusy(undefined) }
+    try { const out = await f(); bumpLive(); return out } catch (e: any) { setError(userFacingActionError(e)) } finally { setBusy(undefined) }
   }, [])
   return { busy, error, setError, run }
 }

@@ -45,8 +45,20 @@ export type Deal = {
 }
 export type Campaign = { id: number; funder: string; deals: Deal[]; token: string; total: bigint; terms: Terms }
 
-let rpcUrl = cfg.rpc
+function localRpcOverride(): string | undefined {
+  if (typeof window === 'undefined') return
+  try {
+    const q = new URLSearchParams(window.location.search).get('rpc')
+    if (q && /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/.*)?$/.test(q)) return q.replace(/\/$/, '')
+  } catch { /* ignore */ }
+}
+let rpcUrl = localRpcOverride() || cfg.rpc
 export const setRpcUrl = (u: string) => { rpcUrl = u }
+export const getRpcUrl = () => rpcUrl
+export async function latestBlock(): Promise<number> {
+  if (demo.isDemo()) return 0
+  return Number(BigInt(await rpc(rpcUrl, 'eth_blockNumber', [])))
+}
 const call = (to: string, data: string) => rpc(rpcUrl, 'eth_call', [{ to, data }, 'latest']) as Promise<string>
 const viewUint = async (to: string, selector: string, types: AbiType[] = [], values: unknown[] = []) =>
   decodeReturn('uint256', await call(to, encodeFun(selector, types, values))) as bigint
