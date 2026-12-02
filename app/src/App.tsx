@@ -25,7 +25,7 @@ function DemoBanner() {
   return (
     <div className="demo">
       <div className="wrap">
-        <p><b>Demo, no real funds.</b> Simulated data. Nothing is sent to X Layer. Mainnet launch is pending.</p>
+        <p><b>Demo, no real funds.</b> Simulated data. Nothing is sent to X Layer. The live app is on X Layer mainnet at adpact.xyz.</p>
         <div className="roles" role="group" aria-label="Demo controls">
           <span>Viewing as</span>{role('project', 'Project')}{role('creator', 'Creator')}
           <button type="button" className="rb" onClick={() => { resetDemo(); location.hash = '#/' }}>Reset demo</button>

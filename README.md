@@ -2,9 +2,9 @@
 
 Trustless creator sponsorships on X Layer. AdPact is an escrow for paid promotional posts on X, built on X Layer and TapeOut. A project pays creators for posts, and the fee for each post is locked in a container that exists only for that deal. A verifier checks the post on two public sources (right author, link and tag present, still up), and the money is released only when that check passes. If the post never comes, or it comes down, the project gets the unreleased money back. A 2.5% platform fee is taken on each payout, never on a refund.
 
-**Status: mainnet launch is pending.** Nothing has been deployed to X Layer mainnet or TapeKit. The public site is a labelled demo with simulated data. No real funds move.
+**Status: live on X Layer mainnet.** The app at [adpact.xyz](https://adpact.xyz) reads mainnet contracts. A labelled demo mode is still available in this repository for walkthroughs that do not send funds.
 
-- App (demo): https://adpact.xyz (after the domain move; until then the Vercel preview of this repo)
+- App: https://adpact.xyz
 - Source: this repository
 
 AdPact started as Chris Gold's GenLayer project ([AshThunder/adpact](https://github.com/AshThunder/adpact)), which verified posts with on-chain LLM consensus. This repository keeps its name, logo, look and layout, and replaces the GenLayer stack with an X Layer escrow, TapeOut containers and an off-chain two-source verifier.
