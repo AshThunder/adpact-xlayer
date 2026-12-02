@@ -1,5 +1,7 @@
 # AdPact launch checklist
 
+**Superseded for the go moment by [MAINNET-RUNBOOK.md](./MAINNET-RUNBOOK.md)**, which has the funded deployer address, measured OKB/USDC/BEM amounts, the dry-run result, and the live checklist. This file is kept as background.
+
 Do not start this until Chris has approved a mainnet spend and funded a **plain EOA** deployer (no contract code, no EIP-7702 delegation). Three of the common Foundry test accounts already carry code on X Layer and will fail NAND mints.
 
 Nothing in this document is permission to send a transaction, deploy, push, post, or submit the form.

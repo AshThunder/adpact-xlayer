@@ -1,0 +1,16 @@
+{
+  "chainId": 196,
+  "rpc": "https://rpc.xlayer.tech",
+  "escrow": "0xESCROW_ADDRESS________________________",
+  "processorNumber": 0,
+  "circuits": "0xCIRCUITS_ADDRESS______________________",
+  "registry": "0xd6EFb7adCc9c83dC4924Ad56f6a8E4e969b9ADB6",
+  "tokens": {
+    "USDC": "0x74b7F16337b8972027F6196A17a631aC6dE26d22",
+    "USDT": "0x1E4a5963aBFD975d8c9021ce480b42188849D41d",
+    "USDT0": "0x779Ded0c9e1022225f8E0630b35a9b54bE713736"
+  },
+  "deployBlock": 0,
+  "verifierUrl": "https://VERIFIER_HOST",
+  "network": "X Layer"
+}

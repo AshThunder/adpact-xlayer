@@ -13,3 +13,5 @@ DESIGN.md
 screenshots/
 app/src/generated/
 .vercel
+.mainnet/
+tapekit-bundle/

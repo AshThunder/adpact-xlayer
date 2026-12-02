@@ -1,0 +1,92 @@
+{
+  "measuredAt": "2026-12-02T08:49:54.670Z",
+  "liveBlock": 77432358,
+  "liveGasPriceWei": "20000001",
+  "conservativeGasPriceWei": "200000010",
+  "forkRpc": "http://127.0.0.1:8547",
+  "deployer": "0x08e6e275803793ddF64e47206e1BcBF4a3995773",
+  "verifier": "0xD5127029161b534A0c177b139238f11959f0baCa",
+  "gasUsedTotal": "217995053",
+  "gasCostOkbAtLivePrice": "0.004359901277995053",
+  "gasCostOkbAt10xLive": "0.04359901277995053",
+  "protocolOkb": "0.1739",
+  "protocolOkbBreakdown": {
+    "siteTapeout": "0.0013",
+    "siteOpen": "0.08",
+    "testCampaignSetupFee1": "0.0926"
+  },
+  "bem": {
+    "token": "0x60e62Efa9405d6873C5deaBD4E6CC91c25363952",
+    "decimals": 8,
+    "deployFee": "0.1",
+    "stock": "50 \u00d7 0.01 = 0.5",
+    "siteNand": "0.01",
+    "total": "0.61"
+  },
+  "bemBuy": {
+    "pool": "Uniswap V3 BEM/WOKB 1%, 0x2ccf8aa17f5df9fb5d51c9de12135a913ff29f7a",
+    "router": "0x4f0c28f5926afda16bf2506d5d9e57ea190f9bca",
+    "quoter": "0xd1b797d92d87b688193a2b976efc8d577d204343",
+    "wokbQuoted": "0.058540681772528966",
+    "wokbQuotedPlus5pctSlippage": "0.061467715861155414",
+    "wokbActuallySpent": "0.19175415950324505"
+  },
+  "usdc": {
+    "testCampaign": "1.0",
+    "recommended": "1.0"
+  },
+  "recommended": {
+    "okbAtLiveGas": "0.289727617139150467",
+    "okbAt10xGas": "0.328966728641105944",
+    "bem": "0.61",
+    "usdc": "1.0",
+    "note": "If Chris sends only OKB + USDC, buy BEM on that Uniswap pool (wrap OKB \u2192 WOKB, exactOutput BEM, 5% slippage). If he already has BEM, skip the swap amount."
+  },
+  "leftoverOnFork": {
+    "okb": "4.416256849337424274",
+    "bem": "1.39",
+    "usdc": "1.0"
+  },
+  "escrow": {
+    "address": "0xB0C8e2D9a5194021c1f4D257055Eb02745163668",
+    "tx": "0x572c5d84fe0256e1847eb7631927537af121e296e0262cd2b3c99e082000a3c5",
+    "deployBlock": 77431542,
+    "gasUsed": "5446721"
+  },
+  "processor": {
+    "transistors": "0xc0b51AA3E808692173524854f014b6Ad33A45744",
+    "circuits": "0x9515C120004Bd435361F9e179247656EF3c19f8E",
+    "processorNumber": 470,
+    "createCpuTx": "0x1072c0edf3788eb770bfc92f6c419b9b24a78c4d1618aebe31e4ab2bda17c69c"
+  },
+  "site": {
+    "circuitId": "2",
+    "container": "0x27c59dF1E94A1F4B6d3B114D8781160Eb91406B8",
+    "name": "2.2.470.tape",
+    "gateway": "https://2-2-470.tapekit.org",
+    "upload": {
+      "files": 28,
+      "bytes": 907501,
+      "gasUsed": "209602851"
+    }
+  },
+  "testCampaign": {
+    "dealId": "1",
+    "campaignId": "1",
+    "container": "0x4986A1dF898A34B7c32eE2a3e25CA08B48A3Deba",
+    "circuitId": "1",
+    "usdcInContainer": "1000000",
+    "setupFee": "92600000000000000"
+  },
+  "gasScenariosOkb": {
+    "atLive_0_02_gwei": 0.004359901277995053,
+    "at10xLive": 0.04359901277995053,
+    "at1_gwei": 0.217995053,
+    "at20_gwei": 4.35990106
+  },
+  "upload": {
+    "files": 28,
+    "bytes": 907501,
+    "gasUsed": "209602851"
+  }
+}
