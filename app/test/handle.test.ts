@@ -22,3 +22,35 @@ test('demo challenge is stable, uppercase ADPACT-hex, and bound to wallet and ha
   assert.equal(a, b)
   assert.notEqual(a, c)
 })
+
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
+
+const pagesDir = join(dirname(fileURLToPath(import.meta.url)), '../src/pages')
+
+test('dashboard, apply, and claim render a single handle control, not a badge plus a button', () => {
+  const files = {
+    'Dashboard.tsx': 'No 𝕏 handle verified',
+    'CampaignPage.tsx': 'You apply as the connected handle',
+    'ClaimPage.tsx': 'Claiming binds this handle to the slot',
+  }
+  for (const [file, hint] of Object.entries(files)) {
+    const src = readFileSync(join(pagesDir, file), 'utf8')
+    assert.match(src, /LinkedHandleField/, `${file} should use LinkedHandleField`)
+    assert.match(src, new RegExp(hint.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), `${file} should keep its unverified hint`)
+    // The old pairing produced two identical ✓ @handle pills.
+    assert.doesNotMatch(src, /HandleBadge[\s\S]{0,400}XConnectButton/, `${file} must not mount HandleBadge next to XConnectButton`)
+    assert.doesNotMatch(src, /<HandleBadge/, `${file} should not render HandleBadge in the handle field`)
+  }
+})
+
+test('LinkedHandleField shows one XConnectButton and hides the hint when a handle is set', () => {
+  const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/components/XConnect.tsx'), 'utf8')
+  assert.match(src, /export function LinkedHandleField/)
+  // Verified path: no hint, a single XConnectButton. Unverified path: hint, then the same button.
+  const fn = src.slice(src.indexOf('export function LinkedHandleField'), src.indexOf('function XConnectModal'))
+  assert.match(fn, /handle \? null : <p className="hint">\{hint\}<\/p>/)
+  assert.equal((fn.match(/<XConnectButton/g) || []).length, 1)
+  assert.doesNotMatch(fn, /HandleBadge/)
+})

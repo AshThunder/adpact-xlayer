@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { addrEq, campaignTitle, chainTime, claimSlotTx, fmtAmount, isDemo, platformBps, readCampaign, revertReason, trancheAmount, SLOT_TTL } from '@/lib/chain'
 import { useWallet } from '@/lib/wallet'
 import { Field, Loading, slotState, useAction, useData } from '@/components/bits'
-import { HandleBadge, XConnectButton, useXConnect } from '@/components/XConnect'
+import { LinkedHandleField, useXConnect } from '@/components/XConnect'
 import { fmtDate } from '@/lib/time'
 
 export default function ClaimPage({ id }: { id: number }) {
@@ -66,8 +66,7 @@ export default function ClaimPage({ id }: { id: number }) {
                 </Field>
                 <div>
                   <p style={{ fontWeight: 600, marginBottom: 8 }}>Your X handle</p>
-                  {h ? <HandleBadge handle={h} /> : <p className="hint">Verify your 𝕏 account. Claiming binds this handle to the slot.</p>}
-                  <div style={{ marginTop: 8 }}><XConnectButton /></div>
+                  <LinkedHandleField hint="Verify your 𝕏 account. Claiming binds this handle to the slot." />
                   {touched && hErr && <p className="err">{hErr}</p>}
                 </div>
                 {isDemo() && isProject && (

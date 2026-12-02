@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { addrEq, campaignTitle, chainTime, formatUnits, groupCampaigns, isDemo, listApplications, listDeals, platformBps, SLOT_TTL, type Deal } from '@/lib/chain'
 import { useWallet } from '@/lib/wallet'
 import { Check, Icon, Loading, StatusChip, slotState, useData } from '@/components/bits'
-import { HandleBadge, XConnectButton, useXConnect } from '@/components/XConnect'
+import { LinkedHandleField } from '@/components/XConnect'
 import { fmtDate } from '@/lib/time'
 
 const usd = (v: bigint) => '$' + Number(formatUnits(v, 6)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -10,7 +10,6 @@ const sum = (ds: Deal[], f: (d: Deal) => bigint) => ds.reduce((s, d) => s + f(d)
 
 export default function Dashboard() {
   const w = useWallet()
-  const { handle } = useXConnect()
   const [pick, setPick] = useState<{ role?: string; tab: 'advertiser' | 'creator' }>()
   // Follows the demo role switch until the user picks a view for that role.
   const tab = pick && pick.role === w.role ? pick.tab : w.role === 'creator' ? 'creator' : 'advertiser'
@@ -48,9 +47,8 @@ export default function Dashboard() {
           <h1 className="md" style={{ marginTop: 12 }}>{tab === 'advertiser' ? 'Your campaigns' : 'Your creator work'}</h1>
           <p>{w.address ? 'Everything tied to the connected wallet, read from X Layer.' : 'Connect a wallet to see your campaigns and slots.'}{isDemo() ? ' In the demo, the bar above switches between the project and the creator wallet.' : ''}</p>
           {w.address && (
-            <div style={{ marginTop: 16, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-              <HandleBadge handle={handle} empty="No 𝕏 handle verified" />
-              <XConnectButton />
+            <div style={{ marginTop: 16 }}>
+              <LinkedHandleField hint="No 𝕏 handle verified" />
             </div>
           )}
           <div className="seg" role="group" aria-label="Dashboard view" style={{ marginTop: 20 }}>{tabBtn('advertiser', 'Advertiser')}{tabBtn('creator', 'Creator')}</div>

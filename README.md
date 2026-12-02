@@ -58,7 +58,8 @@ node scripts/sync-app.mjs            # ABI + public addresses into app/ and veri
 node scripts/gen-selectors.mjs       # function, event and error selectors -> app/src/lib/sel.ts
 node scripts/e2e.mjs                 # one campaign end to end with a real public post
 node scripts/e2e-apply.mjs           # apply -> approve -> verified post -> payout; decline; share link still works
-node scripts/e2e-connect.mjs         # connect X (challenge tweet) -> apply -> post-verify -> payout
+node scripts/e2e-connect.mjs         # verify X (challenge tweet) -> apply -> post-verify -> payout
+RPC_URL=http://127.0.0.1:8547 node scripts/launch-mainnet.mjs --dry-run --minimal --all  # 1 NAND, 1-slot test campaign, no TapeKit; CONFIRM_MAINNET unset
 (cd verifier && npm test && npm start)
 node --test api/parse.test.mjs
 (cd app && npm test && VITE_DEMO=0 npm run build && npm run preview)

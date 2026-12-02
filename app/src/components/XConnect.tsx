@@ -33,6 +33,17 @@ export function XConnectButton({ className = 'btn o sm' }: { className?: string 
   )
 }
 
+/** One verified-handle control for page bodies. Never pair a HandleBadge with XConnectButton — that rendered two identical pills. */
+export function LinkedHandleField({ hint }: { hint: string }) {
+  const { handle } = useXConnect()
+  return (
+    <div className="linked-handle">
+      {handle ? null : <p className="hint">{hint}</p>}
+      <div style={{ marginTop: handle ? 0 : 8 }}><XConnectButton /></div>
+    </div>
+  )
+}
+
 function XConnectModal({ onClose, current }: { onClose: () => void; current: string }) {
   const w = useWallet()
   const act = useAction()

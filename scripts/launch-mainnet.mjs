@@ -4,6 +4,7 @@
 // until Chris explicitly says go.
 //
 //   RPC_URL=http://127.0.0.1:8547 node scripts/launch-mainnet.mjs --dry-run --all
+//   RPC_URL=http://127.0.0.1:8547 node scripts/launch-mainnet.mjs --dry-run --minimal --all
 //   RPC_URL=http://127.0.0.1:8547 node scripts/launch-mainnet.mjs --dry-run --step create-processor
 //
 // Keys are read from ~/.adpact/deployer.env and ~/.adpact/verifier.env (chmod 600). Never printed.
@@ -17,8 +18,9 @@ const LIVE_RPC = 'https://rpc.xlayer.tech';
 const ARGS = process.argv.slice(2);
 const DRY = ARGS.includes('--dry-run') || process.env.CONFIRM_MAINNET !== 'YES';
 const RUN_ALL = ARGS.includes('--all');
+const MINIMAL = ARGS.includes('--minimal');
 const STEP = (ARGS.find((a, i) => ARGS[i - 1] === '--step') || (RUN_ALL ? 'all' : 'check'));
-const STOCK = Number(process.env.STOCK_NAND || 50);
+const STOCK = Number(process.env.STOCK_NAND || (MINIMAL ? 1 : 50));
 const TEST_USDC = parseUnits(process.env.TEST_USDC || '1', 6);
 const NAND_ID = 0;
 const NETLIST = '0x00000002000002';
@@ -34,7 +36,7 @@ const QUOTER = '0xd1b797d92d87b688193a2b976efc8d577d204343';
 const SWAP_ROUTER = '0x4f0c28f5926afda16bf2506d5d9e57ea190f9bca';
 const POOL_FEE = 10_000; // Uniswap V3 BEM/WOKB 1%
 const OUT = `${new URL('../.mainnet/', import.meta.url).pathname}`;
-const STATE_PATH = `${OUT}${DRY ? 'dry-run' : 'launch'}.json`;
+const STATE_PATH = `${OUT}${DRY ? (MINIMAL ? 'dry-run-minimal' : 'dry-run') : 'launch'}.json`;
 
 const rpc = process.env.RPC_URL || (DRY ? 'http://127.0.0.1:8547' : LIVE_RPC);
 const provider = new JsonRpcProvider(rpc, 196, { staticNetwork: true, cacheTimeout: -1 });
@@ -162,7 +164,7 @@ async function stepCheck(state) {
   log(`deployer ${deployer}`);
   log(`verifier ${verifier} (public address only)`);
   log(`fee recipient ${feeRecipient}`);
-  log(`rpc ${rpc}  dry-run=${DRY}`);
+  log(`rpc ${rpc}  dry-run=${DRY}  minimal=${MINIMAL}  stockNand=${STOCK}`);
   const liveCode = await codeOf(deployer, live);
   const forkCode = await codeOf(deployer, provider);
   if (liveCode !== '0x') throw new Error('Deployer has contract code on X Layer mainnet. Use a plain EOA (no EIP-7702).');
@@ -467,15 +469,15 @@ async function stepReport(state) {
   const deployFee = await factory.deployFee();
   const bemForCpu = deployFee;
   const bemForStock = perGate * BigInt(STOCK);
-  const bemForSite = perGate;
+  const bemForSite = MINIMAL ? 0n : perGate;
   const bemTotal = bemForCpu + bemForStock + bemForSite;
   const quote = await quoteBem(bemTotal);
   const slip = quote.amountIn * 105n / 100n; // +5% slippage on the 1% pool quote
   const openerFee = await new Contract(X.opener, ABIS.opener, provider).FEE();
   const tapeFee = state.fees ? BigInt(state.fees.tapeoutFee) : 1300000000000000n;
   const setup1 = state.configure ? BigInt(state.configure.setupFee1) : 92600000000000000n;
-  // Protocol OKB: site tape+open, test deal setup (includes tape+open+margin+release reserve)
-  const protoOkb = tapeFee + openerFee + setup1;
+  // Protocol OKB: full launch includes a site tape+open; --minimal is only the 1-slot test campaign setup (tape+open+margin+release reserve).
+  const protoOkb = MINIMAL ? setup1 : tapeFee + openerFee + setup1;
   const gasOkbLive = cost(gasAll, livePrice);
   const gasOkbSafe = cost(gasAll, conservative);
   const leftoverRetry = parseEther('0.05');
@@ -497,7 +499,13 @@ async function stepReport(state) {
     gasCostOkbAtLivePrice: okb(gasOkbLive),
     gasCostOkbAt10xLive: okb(gasOkbSafe),
     protocolOkb: okb(protoOkb),
-    protocolOkbBreakdown: { siteTapeout: okb(tapeFee), siteOpen: okb(openerFee), testCampaignSetupFee1: okb(setup1) },
+    protocolOkbBreakdown: MINIMAL
+      ? { testCampaignSetupFee1: okb(setup1), siteTapeout: '0 (skipped)', siteOpen: '0 (skipped)' }
+      : { siteTapeout: okb(tapeFee), siteOpen: okb(openerFee), testCampaignSetupFee1: okb(setup1) },
+    mode: MINIMAL ? 'minimal' : 'full',
+    droppedVsFull: MINIMAL
+      ? ['TapeKit/DeWEB site container and upload', 'extra NAND for the site', 'NAND stock 50 → 1 (one 1-slot test campaign)', '2 BEM prebuy → exact deployFee + 1 gate']
+      : [],
     bem: {
       token: bemAddr, decimals: 8, deployFee: bemFmt(bemForCpu), stock: `${STOCK} × ${bemFmt(perGate)} = ${bemFmt(bemForStock)}`,
       siteNand: bemFmt(bemForSite), total: bemFmt(bemTotal),
@@ -514,18 +522,22 @@ async function stepReport(state) {
       okbAt10xGas: okb(okbNeedSafe),
       bem: bemFmt(bemTotal),
       usdc: usdcFmt(TEST_USDC),
-      note: 'If Chris sends only OKB + USDC, buy BEM on that Uniswap pool (wrap OKB → WOKB, exactOutput BEM, 5% slippage). If he already has BEM, skip the swap amount.',
+      note: MINIMAL
+        ? 'Minimal launch: HandleRegistry + DealEscrow + one TapeOut processor, 1 NAND, one 1-slot 1 USDC test campaign. No TapeKit/DeWEB site. If Chris sends only OKB + USDC, buy BEM on the Uniswap pool (wrap OKB → WOKB, exactOutput, 5% slippage).'
+        : 'If Chris sends only OKB + USDC, buy BEM on that Uniswap pool (wrap OKB → WOKB, exactOutput BEM, 5% slippage). If he already has BEM, skip the swap amount.',
     },
     leftoverOnFork: { okb: okb(okbLeft), bem: bemFmt(bemLeft), usdc: usdcFmt(usdcLeft) },
     escrow: state.escrow, processor: state.processor, site: state.site, testCampaign: state.testCampaign,
   };
-  writeFileSync(`${OUT}dry-run-report.json`, JSON.stringify(report, null, 2));
+  const reportPath = `${OUT}${MINIMAL ? 'dry-run-minimal-report' : 'dry-run-report'}.json`;
+  writeFileSync(reportPath, JSON.stringify(report, null, 2));
   log('\n=== funding recommendation (measured) ===');
   log(JSON.stringify(report.recommended, null, 2));
   log(`BEM total ${report.bem.total}  quoted ${report.bemBuy.wokbQuoted} WOKB  +5% ${report.bemBuy.wokbQuotedPlus5pctSlippage}  actual spent ${report.bemBuy.wokbActuallySpent}`);
   log(`protocol OKB ${report.protocolOkb}  gas at live ${report.gasCostOkbAtLivePrice}  gas at 10x ${report.gasCostOkbAt10xLive}`);
   log(`leftover on fork: ${report.leftoverOnFork.okb} OKB, ${report.leftoverOnFork.bem} BEM, ${report.leftoverOnFork.usdc} USDC`);
-  log(`report: ${OUT}dry-run-report.json`);
+  log(`report: ${reportPath}`);
+  if (MINIMAL) log('mode: minimal (no TapeKit site, 1 NAND, 1-slot test campaign)');
 }
 
 async function ensureBem(state, amount) {
@@ -564,23 +576,24 @@ async function main() {
     const factory = new Contract(X.factory, ABIS.factory, provider);
     const deployFee = await factory.deployFee();
     // Stock cost is unknown until the processor exists; buy deployFee first, then top up after createCPU.
-    // For --all we buy a conservative 2 BEM first (covers 0.1 fee + 50–100 gates if ~0.01 each + site), then refund leftover in the report.
-    const prebuy = parseUnits('2', 8);
+    // Full --all prebuys 2 BEM (0.1 fee + 50–100 gates + site). --minimal buys only the createCPU fee, then tops up by exactly STOCK gates (default 1), no site NAND.
+    const prebuy = MINIMAL ? deployFee : parseUnits('2', 8);
     await ensureBem(state, prebuy);
   }
   await run('create-processor', stepCreateProcessor);
   if (STEP === 'all' && state.processor) {
     // Top up to exact remaining need if the prebuy was short (should not happen at 2 BEM).
     const t = new Contract(state.processor.transistors, [...ABIS.transistors, 'function mintPrice() view returns (uint256)', 'function protocolFee() view returns (uint256)'], provider);
-    const need = (await new Contract(X.factory, ABIS.factory, provider).deployFee()) * 0n
-      + ((await t.mintPrice()) + (await t.protocolFee())) * BigInt(STOCK + 1);
+    const gates = BigInt(STOCK + (MINIMAL ? 0 : 1));
+    const need = ((await t.mintPrice()) + (await t.protocolFee())) * gates;
     await ensureBem(state, need);
   }
   await run('deploy-escrow', stepDeployEscrow);
   await run('configure', stepConfigure);
   await run('write-config', stepWriteConfig);
   await run('test-campaign', stepTestCampaign);
-  await run('site', stepSite);
+  if (MINIMAL) log('\n▶ site skipped (--minimal: no TapeKit / DeWEB site)');
+  else await run('site', stepSite);
   await run('verify', stepVerify);
   await run('report', stepReport);
   if (STEP !== 'all' && !ORDER.includes(STEP)) throw new Error(`Unknown step ${STEP}. Steps: ${ORDER.join(', ')}`);

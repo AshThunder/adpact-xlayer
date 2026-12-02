@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { addrEq, applyTx, approveApplicationTx, campaignTitle, claimLink, declineApplicationTx, fmtAmount, isDemo, listApplications, readCampaign, reopenLapsedTx, revertReason, revokeClaimTx, chainTime, SLOT_TTL, platformBps, type Application } from '@/lib/chain'
 import { useWallet } from '@/lib/wallet'
 import { Check, Field, Loading, StatusChip, slotState, useAction, useData, Schedule } from '@/components/bits'
-import { HandleBadge, XConnectButton, useXConnect } from '@/components/XConnect'
+import { LinkedHandleField, useXConnect } from '@/components/XConnect'
 import { fmtDate, fmtSpan } from '@/lib/time'
 
 export default function CampaignPage({ id, focusApply }: { id: number; focusApply?: boolean }) {
@@ -155,8 +155,7 @@ function ApplyCard({ id, app, holding, closed, full, innerRef }: { id: number; a
         <div className="fields" style={{ marginTop: 16 }}>
           <div>
             <p style={{ fontWeight: 600, marginBottom: 8 }}>Your X handle</p>
-            {h ? <HandleBadge handle={h} /> : <p className="hint">Verify your 𝕏 account first. You apply as the connected handle.</p>}
-            <div style={{ marginTop: 8 }}><XConnectButton /></div>
+            <LinkedHandleField hint="Verify your 𝕏 account first. You apply as the connected handle." />
           </div>
           <Field label="Why you (optional)" id="ap" hint={`${pitch.length}/280`}><textarea id="ap" name="pitch" className="inp" rows={3} maxLength={280} value={pitch} onChange={(e) => setPitch(e.target.value)} placeholder="Who follows you, what you post about…" disabled={!h} /></Field>
         </div>
